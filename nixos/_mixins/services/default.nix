@@ -21,5 +21,6 @@
     ./miyo
     ./vrising
     ./goodnotes-sync
+    ./homepage
   ];
 }
