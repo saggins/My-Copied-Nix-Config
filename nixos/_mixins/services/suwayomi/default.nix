@@ -13,7 +13,7 @@ let
 in
 lib.mkIf (lib.elem "${hostname}" installOn) {
   services.suwayomi-server = {
-    enable = true;
+    enable = false; # true also brings back the /mnt/manga mount
     package = pkgs.unstable.suwayomi-server;
     settings.server = {
       ip = if config.services.tailscale.enable then "${hostname}.${tailNet}" else "127.0.0.1";
@@ -23,7 +23,7 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
   };
 
   services.komga = {
-    enable = true;
+    enable = false;
     settings.server.port = 44857;
   };
 
