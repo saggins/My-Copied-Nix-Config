@@ -1,18 +1,19 @@
 # Actual Budget, tailnet-only at https://workhorse.<tailNet>:8448.
 #
-# Sign-in: OpenID via Authentik (blueprints/actual.yaml in the authentik mixin). On start
-# Actual reads the openId block, runs discovery and makes OpenID the active login method.
-# The first OpenID login becomes the owner/admin and takes over the budgets of the old
-# password login; later users must be added by that admin (Server settings > User
-# Directory) under their Authentik username before they can sign in. The server
-# password stays as a fallback.
+# Sign-in: the server password. OpenID via Authentik was dropped so API clients (the
+# actual-mcp MCP server) can log in with the password. Leaving OpenID out of the config
+# does not switch an existing server back: run disable-openid once, see below.
 #
-# Requires the sops key `actual-oidc-secret` in secrets/workhorse.yaml (also as
-# ACTUAL_OIDC_CLIENT_SECRET in authentik-env) before switching. Never write that file
-# yourself: the user edits secrets/ directly.
+#   sudo systemctl stop actual
+#   sudo systemd-run --pty --wait --collect -p DynamicUser=yes -p User=actual \
+#     -p StateDirectory=actual -p WorkingDirectory=/var/lib/actual \
+#     -E ACTUAL_DATA_DIR=/var/lib/actual -E NODE_PATH=<package>/actual/lib/node_modules \
+#     <node from bin/actual-server> <package>/lib/actual/packages/sync-server/scripts/disable-openid.js
+#   sudo systemctl start actual
 {
   hostname,
   lib,
+  pkgs,
   config,
   tailNet,
   ...
@@ -27,35 +28,11 @@ in
 lib.mkIf (lib.elem hostname installOn) {
   services.actual = {
     enable = true;
+    package = pkgs.unstable.actual-server;
     settings = {
       hostname = "127.0.0.1";
-      loginMethod = "openid";
-      openId = {
-        discoveryURL = "https://${domain}:8444/application/o/actual/.well-known/openid-configuration";
-        client_id = "actual";
-        # DynamicUser can't read the sops file; preStart reads the credential copy
-        client_secret._secret = "/run/credentials/actual.service/oidc-secret";
-        # Callback is <server_hostname>/openid/callback
-        server_hostname = "https://${domain}:${toString publicPort}";
-        authMethod = "openid";
-      };
+      loginMethod = "password";
     };
-  };
-
-  # Discovery runs once at startup, so start after Authentik
-  systemd.services.actual = {
-    after = [ "authentik.service" ];
-    wants = [ "authentik.service" ];
-    serviceConfig.LoadCredential = [ "oidc-secret:${config.sops.secrets.actual-oidc-secret.path}" ];
-  };
-
-  # Must match ACTUAL_OIDC_CLIENT_SECRET in the authentik env file
-  sops.secrets.actual-oidc-secret = {
-    mode = "0400";
-    owner = "root";
-    group = "root";
-    sopsFile = ../../../../secrets/workhorse.yaml;
-    restartUnits = [ "actual.service" ];
   };
 
   # tailscale0 is a trusted interface, so publicPort is reachable on the tailnet only

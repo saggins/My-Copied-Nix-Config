@@ -1,4 +1,4 @@
-# Authentik SSO (IdP for Gitea, Nextcloud and Actual), tailnet-only. The server and
+# Authentik SSO (IdP for Gitea and Nextcloud), tailnet-only. The server and
 # worker run on workhorse with a local PostgreSQL and listen on localhost; Caddy
 # terminates TLS with the Tailscale cert at https://workhorse.<tailNet>:8444. It gets a
 # port of its own because Authentik doesn't sit well under a subpath.
@@ -64,8 +64,7 @@ lib.mkIf (lib.elem hostname installOn) {
   };
 
   # Dotenv file with AUTHENTIK_SECRET_KEY, AUTHENTIK_BOOTSTRAP_PASSWORD (only takes effect
-  # when akadmin is first created), GITEA_OIDC_CLIENT_SECRET, NEXTCLOUD_OIDC_CLIENT_SECRET and
-  # ACTUAL_OIDC_CLIENT_SECRET
+  # when akadmin is first created), GITEA_OIDC_CLIENT_SECRET and NEXTCLOUD_OIDC_CLIENT_SECRET
   sops.secrets.authentik-env = {
     mode = "0400";
     owner = "root";
