@@ -14,6 +14,7 @@
     inputs.nixos-hardware.nixosModules.common-pc-ssd
     ./disks.nix
     ./secureboot.nix
+    ./vr.nix
   ];
 
   boot = {
@@ -25,6 +26,8 @@
       "uas"
       "sd_mod"
     ];
+    # Load the Alder Lake iGPU in stage 1; also lets the gpu mixin detect it
+    initrd.kernelModules = [ "i915" ];
     # bcachefs is out-of-tree on the 7.3 kernel; pull its module into the
     # initrd so stage-1 can open the bcachefs root.
     extraModulePackages = [ config.boot.kernelPackages.bcachefs ];
@@ -77,7 +80,8 @@
     ];
 
     kernelParams = [
-      "video=DP-3:1920x1080@144"
+      # DP-3 is the Bigscreen Beyond now; forcing a mode there adds a bogus 1080p mode to it
+      #"video=DP-3:1920x1080@144"
       #"video=DP-1:3440x1440@100"
     ];
   };
