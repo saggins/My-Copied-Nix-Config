@@ -1,26 +1,52 @@
+# Garage S3, data on the NAS's external HDD over NFS (metadata stays local in
+# /var/lib/garage). The export must squash workhorse to garage's pinned ids, e.g. the
+# Unraid rule `<workhorse tailnet IP>(rw,sec=sys,all_squash,anonuid=975,anongid=975)`,
+# and the garage/ directory on it must exist and be owned by 975:975.
 {
   hostname,
   lib,
   config,
   pkgs,
+  tailNet,
   ...
 }:
 let
   installOn = [ "workhorse" ];
-  smbPath = "/mnt/cheesecakeExternalHdd";
+  dataDir = "/mnt/cheesecakeExternalHdd";
+  nfsDevice = "cheesecake.${tailNet}:/mnt/disks/8DGJDWEH/garage";
+  # Pinned (instead of DynamicUser) so files on the NAS keep matching; must match the
+  # export's anonuid/anongid
+  id = 975;
 in
 lib.mkIf (lib.elem "${hostname}" installOn) {
-  # mounting smb
-  environment.systemPackages = lib.mkIf config.services.garage.enable [ pkgs.cifs-utils ];
-  fileSystems."${smbPath}" = lib.mkIf config.services.garage.enable {
-    device = "//10.0.0.166/8dgjdweh/garage";
-    fsType = "cifs";
-    options =
-      let
-        automount_opts = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
-        user_perms = "uid=1000,gid=1000,file_mode=0777,dir_mode=0777";
-      in
-      [ "${automount_opts},${user_perms},credentials=/etc/nixos/smb-secrets" ];
+  # nofail so a NAS outage doesn't hold up boot; garage needs the mount instead, so it
+  # never writes into the empty mountpoint
+  fileSystems.${dataDir} = lib.mkIf config.services.garage.enable {
+    device = nfsDevice;
+    fsType = "nfs";
+    options = [
+      "nfsvers=4"
+      "hard"
+      "_netdev"
+      "nofail"
+      "x-systemd.after=tailscaled.service"
+      "x-systemd.mount-timeout=30s"
+    ];
+  };
+
+  users.users.garage = {
+    isSystemUser = true;
+    uid = id;
+    group = "garage";
+  };
+  users.groups.garage.gid = id;
+  systemd.services.garage = {
+    unitConfig.RequiresMountsFor = dataDir;
+    serviceConfig = {
+      DynamicUser = lib.mkForce false;
+      User = "garage";
+      Group = "garage";
+    };
   };
 
   services.garage = {
@@ -29,7 +55,7 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
     settings = {
       data_dir = [
         {
-          path = smbPath;
+          path = dataDir;
           capacity = "10T";
         }
       ];
@@ -62,19 +88,8 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
     environmentFile = config.sops.secrets.garage-env.path;
   };
   networking.firewall = lib.mkIf config.services.garage.enable { allowedTCPPorts = [ 3900 ]; };
-  sops = {
-    secrets = {
-      garage-smb-secrets = lib.mkIf config.services.garage.enable {
-        mode = "600";
-        owner = "root";
-        group = "root";
-        path = "/etc/nixos/smb-secrets";
-        sopsFile = ../../../../secrets/garage.yaml;
-      };
-      garage-env = lib.mkIf config.services.garage.enable {
-        mode = "0644";
-        sopsFile = ../../../../secrets/garage.yaml;
-      };
-    };
+  sops.secrets.garage-env = lib.mkIf config.services.garage.enable {
+    mode = "0644";
+    sopsFile = ../../../../secrets/garage.yaml;
   };
 }
