@@ -45,8 +45,22 @@
       if isInstall && !(lib.elem "nvidia" config.services.xserver.videoDrivers) then
         pkgs.linuxPackages_7_3
       else
-        pkgs.linuxPackages_6_18
+        # 6.18.64 backported the inode_state_* helpers that bcachefs 1.39.7 only
+        # expects from 6.19, so its compat shim redefines them. Drop once fixed upstream.
+        pkgs.linuxPackages_6_18.extend (
+          _: prev: {
+            bcachefs = prev.bcachefs.overrideAttrs (old: {
+              postPatch = (old.postPatch or "") + ''
+                substituteInPlace src/fs/bcachefs/vfs/fs.h \
+                  --replace-fail 'KERNEL_VERSION(6,19,0)' 'KERNEL_VERSION(6,18,64)'
+              '';
+            });
+          }
+        )
     );
+    # nixpkgs' bcachefs module builds its own copy from bcachefs-tools.kernelModule;
+    # use the kernel set's one so the patch above (and only one module) is used
+    bcachefs.modulePackage = config.boot.kernelPackages.bcachefs;
     # Only enable the systemd-boot on installs, not live media (.ISO images)
     loader = lib.mkIf isInstall {
       efi.canTouchEfiVariables = true;
