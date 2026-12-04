@@ -6,8 +6,15 @@
       enable = true;
       settings = {
         splash = false;
-        preload = [ "/etc/backgrounds/Catppuccin-1920x1080.png" ];
-        wallpaper = [ ", /etc/backgrounds/Catppuccin-1920x1080.png" ];
+        # hyprpaper >= 0.8 uses `wallpaper { ... }` blocks; `preload` is gone.
+        # An empty monitor applies to every output.
+        wallpaper = [
+          {
+            monitor = "";
+            path = "/etc/backgrounds/Catppuccin-1920x1080.png";
+            fit_mode = "cover";
+          }
+        ];
       };
     };
   };
