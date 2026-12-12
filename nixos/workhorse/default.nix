@@ -11,6 +11,7 @@
     inputs.nixos-hardware.nixosModules.dell-precision-7520
     ./backup.nix
     ./disks.nix
+    ./skyrim-downloads.nix
     ./htpc.nix
     ./thermal.nix
   ];
