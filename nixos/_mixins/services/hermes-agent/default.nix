@@ -49,6 +49,19 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
     serviceConfig.ReadWritePaths = [ "/home/${username}" ];
   };
 
+  # The module makes HERMES_HOME 2770, but the CLI refuses to attach to the gateway when
+  # its home is writable by a group other than the owner's private one. Keep it 2750: once
+  # after the module's activation script, and in a tmpfiles file that sorts before
+  # 00-nixos.conf (the earliest file wins for a path).
+  system.activationScripts.hermes-home-private = lib.stringAfter [ "hermes-agent-setup" ] ''
+    chmod 2750 ${config.services.hermes-agent.stateDir}/.hermes
+  '';
+  systemd.tmpfiles.settings."00-hermes-home"."${config.services.hermes-agent.stateDir}/.hermes".d = {
+    user = username;
+    group = "hermes";
+    mode = "2750";
+  };
+
   # The module only creates the group with createUser; cron dispatch needs ${username} to
   # linger (a user manager without a login), which the old user service relied on too.
   users.groups.hermes = { };
