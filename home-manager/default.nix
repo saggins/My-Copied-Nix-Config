@@ -278,6 +278,7 @@ in
         dadjoke = ''${pkgs.curlMinimal}/bin/curl --header "Accept: text/plain" https://icanhazdadjoke.com/'';
         dmesg = "${pkgs.util-linux}/bin/dmesg --human --color=always";
         neofetch = "${fastfetch}/bin/fastfetch";
+        nix-switch = "${pkgs.tmux}/bin/tmux attach -t nix-switch";
         glow = "${pkgs.frogmouth}/bin/frogmouth";
         hr = ''${pkgs.hr}/bin/hr "─━"'';
         ip = lib.mkIf isLinux "${pkgs.iproute2}/bin/ip --color --brief";
