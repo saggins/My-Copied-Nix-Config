@@ -52,6 +52,10 @@
     pebble-ring-src.url = "github:saggins/Pebble-rs-stuff";
     pebble-ring-src.flake = false;
     pwndbg.url = "github:pwndbg/pwndbg";
+    # Nexus download proxy for MO2 (workhorse). On the tailnet-only Gitea, so the lock
+    # updater (on GitHub's runners) leaves it out; bump it with
+    # `nix flake update nexus-local-proxy`.
+    nexus-local-proxy.url = "git+ssh://gitea@workhorse.comet-court.ts.net/sangmin/nexus-local-proxy.git";
   };
   outputs =
     {

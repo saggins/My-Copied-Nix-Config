@@ -980,6 +980,21 @@
         "url": "https://github.com/e-tho/iwmenu/archive/refs/tags/v0.2.0.tar.gz"
       }
     },
+    "nexus-local-proxy": {
+      "locked": {
+        "lastModified": 1797102600,
+        "narHash": "sha256-gtwkVkHSk+/FdaPQ5lcsgdnNmEOCffTmD9k/AwE6ovg=",
+        "ref": "refs/heads/main",
+        "rev": "0c7b58dd0b554fab1b2d7ab1c8faeae86fb34be3",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://gitea@workhorse.comet-court.ts.net/sangmin/nexus-local-proxy.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://gitea@workhorse.comet-court.ts.net/sangmin/nexus-local-proxy.git"
+      }
+    },
     "nix": {
       "inputs": {
         "bdwgc": "bdwgc",
@@ -1720,6 +1735,7 @@
         "home-manager": "home-manager_2",
         "hyprland": "hyprland",
         "iwmenu": "iwmenu",
+        "nexus-local-proxy": "nexus-local-proxy",
         "nix-darwin": "nix-darwin",
         "nix-flatpak": "nix-flatpak",
         "nix-homebrew": "nix-homebrew",

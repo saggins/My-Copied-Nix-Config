@@ -12,6 +12,7 @@
     ./backup.nix
     ./disks.nix
     ./skyrim-downloads.nix
+    ./nexus-local-proxy.nix
     ./htpc.nix
     ./thermal.nix
   ];

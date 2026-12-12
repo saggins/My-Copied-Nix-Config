@@ -28,6 +28,13 @@ jobs:
           # A PAT, not GITHUB_TOKEN: PRs opened with GITHUB_TOKEN don't trigger
           # other workflows, and the builds should run on this PR
           token: ${{ secrets.FLAKE_LOCK_TOKEN }}
+          # Every input except nexus-local-proxy, which is on the tailnet-only Gitea that
+          # GitHub's runners can't reach. Add new flake inputs here too.
+          inputs: >-
+            authentik-nix bzmenu catppuccin determinate disko fh hermes-agent home-manager
+            hyprland iwmenu nix-darwin nix-flatpak nix-homebrew nix-index-database
+            nix-vscode-extensions nixos-hardware nixos-needsreboot nixpkgs nixpkgs-unstable
+            nixpkgs-xr pebble-ring-src pwndbg quickemu quickgui sops-nix
           pr-title: "chore: update flake.lock"
           # Labels to be set on the PR
           pr-labels: |
