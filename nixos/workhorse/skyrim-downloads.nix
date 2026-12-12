@@ -3,7 +3,7 @@
 { tailNet, ... }:
 {
   fileSystems."/mnt/skyrim-downloads" = {
-    device = "cheesecake.${tailNet}:/mnt/user/saggins/skyrim/downloads";
+    device = "cheesecake.${tailNet}:/mnt/user/saggins/skyrim/Downloads";
     fsType = "nfs";
     options = [
       "nfsvers=4"
