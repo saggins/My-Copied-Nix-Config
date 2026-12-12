@@ -17,6 +17,7 @@
   config,
   hostname,
   lib,
+  pkgs,
   username,
   ...
 }:
@@ -68,6 +69,9 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
   users.users.${username} = {
     extraGroups = [ "hermes" ];
     linger = true;
+    # Hermes Desktop's SSH connection runs `python3 -` on this host before it starts the
+    # dashboard (its update-in-progress check), and fails closed without it.
+    packages = [ pkgs.python3 ];
   };
 
   # sops.secrets.hermes-env = {
