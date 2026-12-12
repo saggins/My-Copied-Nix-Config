@@ -1,11 +1,15 @@
 # hermes-agent: Nous Research's Hermes Agent, run headless as the gateway systemd service.
 # Module comes from the hermes-agent flake input (services.hermes-agent).
 #
+# - This is the only Hermes gateway on the host (Discord, cron, memory, skills). It runs as
+#   ${username}, not a dedicated hermes user, because its jobs work in ${username}'s home
+#   (e.g. the Canvas daily note in ~/Documents/school-notes) and use ${username}'s Chromium.
+#   It also lets Hermes Desktop over SSH as ${username} attach to the same gateway.
 # - addToSystemPackages puts the `hermes` CLI on PATH and exports HERMES_HOME system-wide, so
-#   running `hermes` in a terminal shares config, sessions, skills and cron with the service
-#   instead of creating a separate ~/.hermes.
-# - State lives in /var/lib/hermes (group-writable by `hermes`); ${username} is added to the
-#   group so the CLI can read/write it. Log out/in after the first switch for the group.
+#   running `hermes` in a terminal or over SSH shares config, sessions, skills and cron with
+#   the service instead of creating a separate ~/.hermes.
+# - State lives in /var/lib/hermes (owned by ${username}, group `hermes`). Don't run
+#   `hermes gateway install`: it would add a second, per-user gateway.
 # - API keys: run `hermes setup` (writes $HERMES_HOME/.env), or move them to sops and set
 #   environmentFiles below.
 # - Miyo: search over the notes Miyo indexes, via its stdio MCP server (see mcpServers below).
@@ -23,12 +27,14 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
   services.hermes-agent = {
     enable = true;
     addToSystemPackages = true;
+    user = username;
+    group = "hermes";
+    createUser = false;
     # environmentFiles = [ config.sops.secrets.hermes-env.path ];
 
     # Miyo (services.miyo, a user service for ${username}). `miyo mcp` is stdio and forwards
-    # tool calls to the engine's local API, so it works from the hermes user without access
-    # to ~/.config/Miyo. It starts with nothing shared: after Hermes calls it once, run
-    # `miyo connections` and `miyo connections share <app> <folder>`.
+    # tool calls to the engine's local API. It starts with nothing shared: after Hermes calls
+    # it once, run `miyo connections` and `miyo connections share <app> <folder>`.
     mcpServers.miyo = lib.mkIf config.services.miyo.enable {
       command = lib.getExe config.services.miyo.package;
       args = [ "mcp" ];
@@ -36,12 +42,25 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
     };
   };
 
+  # Same environment the old per-user gateway had: ${username}'s home, writable. The unit
+  # is ProtectSystem=strict, so the home has to be listed explicitly.
+  systemd.services.hermes-agent = {
+    environment.HOME = lib.mkForce "/home/${username}";
+    serviceConfig.ReadWritePaths = [ "/home/${username}" ];
+  };
+
+  # The module only creates the group with createUser; cron dispatch needs ${username} to
+  # linger (a user manager without a login), which the old user service relied on too.
+  users.groups.hermes = { };
+  users.users.${username} = {
+    extraGroups = [ "hermes" ];
+    linger = true;
+  };
+
   # sops.secrets.hermes-env = {
   #   sopsFile = ../../../../secrets/hermes.yaml;
   #   key = "env";
-  #   owner = "hermes";
+  #   owner = username;
   #   restartUnits = [ "hermes-agent.service" ];
   # };
-
-  users.users.${username}.extraGroups = [ "hermes" ];
 }
