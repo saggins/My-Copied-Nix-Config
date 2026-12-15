@@ -1,4 +1,4 @@
-# Authentik SSO (IdP for Gitea and Nextcloud), tailnet-only. The server and
+# Authentik SSO (IdP for Gitea and Nextcloud; forward auth for nexus-local-proxy), tailnet-only. The server and
 # worker run on workhorse with a local PostgreSQL and listen on localhost; Caddy
 # terminates TLS with the Tailscale cert at https://workhorse.<tailNet>:8444. It gets a
 # port of its own because Authentik doesn't sit well under a subpath.
