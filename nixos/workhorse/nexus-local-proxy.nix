@@ -39,7 +39,17 @@ in
     };
     # TCP 3128 (proxy) and 8765 (MO2's files, the proxy script, the CA), LAN NIC only
     openFirewallOn = [ "enp0s31f6" ];
+    # Virtual browser: free-account Nexus downloads, LoversLab pages and downloads, and the
+    # live view (behind the SSO above). Its Nexus/LoversLab logins live in its own profile
+    # in /var/lib/nexus-local-proxy; log in once through the live view after the first start.
+    browser = {
+      enable = true;
+      flaresolverrUrl = "http://127.0.0.1:${toString config.services.flaresolverr.port}";
+    };
   };
+
+  # Tried first on Cloudflare checks (loopback only; the firewall stays closed)
+  services.flaresolverr.enable = true;
 
   # tailscale0 is a trusted interface, so uiPort is reachable on the tailnet only.
   # Unauthenticated requests are sent to Authentik's login; the outpost's own paths

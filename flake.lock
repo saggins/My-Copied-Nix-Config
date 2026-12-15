@@ -982,11 +982,11 @@
     },
     "nexus-local-proxy": {
       "locked": {
-        "lastModified": 1797314764,
-        "narHash": "sha256-iHCAaoazE1obMVinfbM6NbbhG5x66bZ4TQebZaYJStE=",
+        "lastModified": 1797360554,
+        "narHash": "sha256-AvnM+geGVPmRqxVW8mzM3Ex5b5B6LuMT9IqfsAPeCiE=",
         "ref": "refs/heads/main",
-        "rev": "2cde606c58219c6f7970a3e7a790a5a2deafa32d",
-        "revCount": 24,
+        "rev": "5c96c44abe4a85233c5e8a971ab13e7e23381612",
+        "revCount": 32,
         "type": "git",
         "url": "ssh://gitea@workhorse.comet-court.ts.net/sangmin/nexus-local-proxy.git"
       },
