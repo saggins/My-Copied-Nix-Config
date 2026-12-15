@@ -15,6 +15,7 @@
     ./disks.nix
     ./secureboot.nix
     ./vr.nix
+    ./lmstudio.nix
   ];
 
   boot = {

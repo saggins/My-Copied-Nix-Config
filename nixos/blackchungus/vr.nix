@@ -32,8 +32,12 @@
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="35bd", ATTRS{idProduct}=="1001", MODE="0660", GROUP="plugdev", TAG+="uaccess"
   '';
 
-  # Desktop/window overlay: `wayvr` under Monado, `steam-run wayvr` under SteamVR
-  environment.systemPackages = [ pkgs.wayvr ];
+  environment.systemPackages = [
+    # Desktop/window overlay: `wayvr` under Monado, `steam-run wayvr` under SteamVR
+    pkgs.wayvr
+    # Beat Saber mod/map manager (installs BSIPA, handles bsmanager:// links)
+    pkgs.bs-manager
+  ];
 
   # Let pressure-vessel import the host OpenXR runtime (Monado) into Steam games;
   # replaces the per-game launch option
