@@ -41,8 +41,14 @@ Wrapper scripts exist: `nh-host`, `nh-all` (NixOS), `nh-home` (HM). Fall back to
 `nix build .#<attr>` only for things `nh` can't do (ISOs, single packages from `pkgs/`,
 evaluating one option). Format with `nix fmt` (nixfmt).
 
-Run builds/switches in a detached tmux session so the user can attach to watch and type the
-sudo password. `git add` new files first (flakes ignore untracked files). Launch via a bash
+An agent may run a build that needs no sudo directly and wait for it, e.g. to verify a
+change before handing it over:
+`nix build .#nixosConfigurations.<host>.config.system.build.toplevel -o <scratch>/result`.
+Check the real exit status (not that of a `| tail`), and validate generated config with
+the service's own tool where possible (e.g. `caddy adapt` on `result/etc/caddy/caddy_config`).
+
+Run switches (and builds the user wants to watch) in a detached tmux session so the user
+can attach to watch and type the sudo password. `git add` new files first (flakes ignore untracked files). Launch via a bash
 script, not an inline command (tmux runs inline commands with fish, which breaks `$?`):
 ```sh
 # switch.sh: cd ~/Zero/nix-config; nh os switch ~/Zero/nix-config; echo "=== nh exit: $? ==="; exec bash
