@@ -51,6 +51,12 @@ in
   # Tried first on Cloudflare checks (loopback only; the firewall stays closed)
   services.flaresolverr.enable = true;
 
+  # Hermes gets the library as MCP tools (search, identify archives, browser queue);
+  # stdio, talking to the UI listener above.
+  services.hermes-agent.mcpServers.nexus-local-proxy = lib.mkIf config.services.hermes-agent.enable {
+    command = lib.getExe config.services.nexus-local-proxy.mcpPackage;
+  };
+
   # tailscale0 is a trusted interface, so uiPort is reachable on the tailnet only.
   # Unauthenticated requests are sent to Authentik's login; the outpost's own paths
   # (login callback, sign-out) are proxied to it as well.
