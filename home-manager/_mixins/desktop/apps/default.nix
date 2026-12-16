@@ -30,6 +30,7 @@ in
   home.packages =
     with pkgs;
     lib.optionals isLinux [
+      audacity # audio editor
       celluloid # video player
       decibels # audio player
       gnome-calculator # calculator
