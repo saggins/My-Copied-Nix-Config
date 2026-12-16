@@ -20,6 +20,7 @@ pkgs: inputs: {
   joplin-desktop = pkgs.callPackage ./joplin-desktop { };
   owncast = pkgs.unstable.callPackage ./owncast { };
   miyo = pkgs.callPackage ./miyo { };
+  opendrop = pkgs.callPackage ./opendrop { };
 
   # In my OBS Studio Configuration and in review upstream
   obs-aitum-multistream = pkgs.qt6Packages.callPackage ./obs-plugins/obs-aitum-multistream.nix { };
