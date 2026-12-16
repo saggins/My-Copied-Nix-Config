@@ -13,9 +13,13 @@
 # - API keys: run `hermes setup` (writes $HERMES_HOME/.env), or move them to sops and set
 #   environmentFiles below.
 # - Miyo: search over the notes Miyo indexes, via its stdio MCP server (see mcpServers below).
+# - desktopOn hosts get Hermes Desktop and the `hermes` CLI (Desktop bundles its own copy but
+#   doesn't put it on PATH), no gateway service. Point Desktop at workhorse's gateway over SSH.
+#   The CLI there uses a local ~/.hermes, separate from workhorse's.
 {
   config,
   hostname,
+  inputs,
   lib,
   pkgs,
   username,
@@ -23,61 +27,70 @@
 }:
 let
   installOn = [ "workhorse" ];
+  desktopOn = [ "blackchungus" ];
 in
-lib.mkIf (lib.elem "${hostname}" installOn) {
-  services.hermes-agent = {
-    enable = true;
-    addToSystemPackages = true;
-    user = username;
-    group = "hermes";
-    createUser = false;
-    # environmentFiles = [ config.sops.secrets.hermes-env.path ];
+lib.mkMerge [
+  (lib.mkIf (lib.elem "${hostname}" desktopOn) {
+    environment.systemPackages = with inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}; [
+      default
+      desktop
+    ];
+  })
+  (lib.mkIf (lib.elem "${hostname}" installOn) {
+    services.hermes-agent = {
+      enable = true;
+      addToSystemPackages = true;
+      user = username;
+      group = "hermes";
+      createUser = false;
+      # environmentFiles = [ config.sops.secrets.hermes-env.path ];
 
-    # Miyo (services.miyo, a user service for ${username}). `miyo mcp` is stdio and forwards
-    # tool calls to the engine's local API. It starts with nothing shared: after Hermes calls
-    # it once, run `miyo connections` and `miyo connections share <app> <folder>`.
-    mcpServers.miyo = lib.mkIf config.services.miyo.enable {
-      command = lib.getExe config.services.miyo.package;
-      args = [ "mcp" ];
-      env.MIYO_URL = "http://127.0.0.1:8742";
+      # Miyo (services.miyo, a user service for ${username}). `miyo mcp` is stdio and forwards
+      # tool calls to the engine's local API. It starts with nothing shared: after Hermes calls
+      # it once, run `miyo connections` and `miyo connections share <app> <folder>`.
+      mcpServers.miyo = lib.mkIf config.services.miyo.enable {
+        command = lib.getExe config.services.miyo.package;
+        args = [ "mcp" ];
+        env.MIYO_URL = "http://127.0.0.1:8742";
+      };
     };
-  };
 
-  # Same environment the old per-user gateway had: ${username}'s home, writable. The unit
-  # is ProtectSystem=strict, so the home has to be listed explicitly.
-  systemd.services.hermes-agent = {
-    environment.HOME = lib.mkForce "/home/${username}";
-    serviceConfig.ReadWritePaths = [ "/home/${username}" ];
-  };
+    # Same environment the old per-user gateway had: ${username}'s home, writable. The unit
+    # is ProtectSystem=strict, so the home has to be listed explicitly.
+    systemd.services.hermes-agent = {
+      environment.HOME = lib.mkForce "/home/${username}";
+      serviceConfig.ReadWritePaths = [ "/home/${username}" ];
+    };
 
-  # The module makes HERMES_HOME 2770, but the CLI refuses to attach to the gateway when
-  # its home is writable by a group other than the owner's private one. Keep it 2750: once
-  # after the module's activation script, and in a tmpfiles file that sorts before
-  # 00-nixos.conf (the earliest file wins for a path).
-  system.activationScripts.hermes-home-private = lib.stringAfter [ "hermes-agent-setup" ] ''
-    chmod 2750 ${config.services.hermes-agent.stateDir}/.hermes
-  '';
-  systemd.tmpfiles.settings."00-hermes-home"."${config.services.hermes-agent.stateDir}/.hermes".d = {
-    user = username;
-    group = "hermes";
-    mode = "2750";
-  };
+    # The module makes HERMES_HOME 2770, but the CLI refuses to attach to the gateway when
+    # its home is writable by a group other than the owner's private one. Keep it 2750: once
+    # after the module's activation script, and in a tmpfiles file that sorts before
+    # 00-nixos.conf (the earliest file wins for a path).
+    system.activationScripts.hermes-home-private = lib.stringAfter [ "hermes-agent-setup" ] ''
+      chmod 2750 ${config.services.hermes-agent.stateDir}/.hermes
+    '';
+    systemd.tmpfiles.settings."00-hermes-home"."${config.services.hermes-agent.stateDir}/.hermes".d = {
+      user = username;
+      group = "hermes";
+      mode = "2750";
+    };
 
-  # The module only creates the group with createUser; cron dispatch needs ${username} to
-  # linger (a user manager without a login), which the old user service relied on too.
-  users.groups.hermes = { };
-  users.users.${username} = {
-    extraGroups = [ "hermes" ];
-    linger = true;
-    # Hermes Desktop's SSH connection runs `python3 -` on this host before it starts the
-    # dashboard (its update-in-progress check), and fails closed without it.
-    packages = [ pkgs.python3 ];
-  };
+    # The module only creates the group with createUser; cron dispatch needs ${username} to
+    # linger (a user manager without a login), which the old user service relied on too.
+    users.groups.hermes = { };
+    users.users.${username} = {
+      extraGroups = [ "hermes" ];
+      linger = true;
+      # Hermes Desktop's SSH connection runs `python3 -` on this host before it starts the
+      # dashboard (its update-in-progress check), and fails closed without it.
+      packages = [ pkgs.python3 ];
+    };
 
-  # sops.secrets.hermes-env = {
-  #   sopsFile = ../../../../secrets/hermes.yaml;
-  #   key = "env";
-  #   owner = username;
-  #   restartUnits = [ "hermes-agent.service" ];
-  # };
-}
+    # sops.secrets.hermes-env = {
+    #   sopsFile = ../../../../secrets/hermes.yaml;
+    #   key = "env";
+    #   owner = username;
+    #   restartUnits = [ "hermes-agent.service" ];
+    # };
+  })
+]
