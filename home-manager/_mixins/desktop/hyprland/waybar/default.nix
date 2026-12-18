@@ -6,7 +6,6 @@
   ...
 }:
 let
-  outputDisplay = "HDMI-A-1";
   hwmonPath = "/sys/class/hwmon/hwmon0/temp1_input";
   bluetoothToggle = pkgs.writeShellApplication {
     name = "bluetooth-toggle";
@@ -316,7 +315,6 @@ in
       settings = [
         {
           exclusive = true;
-          output = outputDisplay;
           layer = "bottom";
           position = "top";
           modules-left = [

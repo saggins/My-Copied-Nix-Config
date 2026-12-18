@@ -131,4 +131,10 @@
 
   nix.settings.trusted-users = [ "sangmin" ];
   programs.nix-ld.enable = true;
+
+  # AirDrop-style file sharing; opens 53317 for receiving
+  programs.localsend = {
+    enable = true;
+    openFirewall = true;
+  };
 }
