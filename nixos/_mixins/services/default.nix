@@ -22,5 +22,6 @@
     ./vrising
     ./goodnotes-sync
     ./homepage
+    ./wolf
   ];
 }
