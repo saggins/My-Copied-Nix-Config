@@ -45,6 +45,15 @@ lib.mkMerge [
       createUser = false;
       # environmentFiles = [ config.sops.secrets.hermes-env.path ];
 
+      # LM Studio on another machine on the LAN. Keyed like the built-in `lmstudio` provider,
+      # so `/model` and `hermes model` use this address instead of 127.0.0.1:1234. Merged into
+      # config.yaml, so the default model picked with `hermes model` is kept. Not set through
+      # `environment` (LM_BASE_URL): that rewrites $HERMES_HOME/.env and drops the API keys.
+      settings.providers.lmstudio = {
+        name = "LM Studio";
+        api = "http://10.0.0.123:1234/v1";
+      };
+
       # Miyo (services.miyo, a user service for ${username}). `miyo mcp` is stdio and forwards
       # tool calls to the engine's local API. It starts with nothing shared: after Hermes calls
       # it once, run `miyo connections` and `miyo connections share <app> <folder>`.
