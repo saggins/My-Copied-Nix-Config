@@ -10,11 +10,12 @@
 # - Logs: `journalctl -u podman-wolf -f`; app containers: `podman ps` (WolfSteam_*).
 # - Steam's home (login, settings) is /etc/wolf/<client>/Steam, one per paired client.
 #   Its library is the desktop Steam's steamapps, bind-mounted (both run as uid 1000).
-# - wolf-game-guard: while a game container runs, the desktop Steam is closed (two
-#   clients writing one library corrupt it), LM Studio models are unloaded and
-#   `services.wolf.pauseUnits` are stopped, then restarted when it ends. Starting one
-#   of those units ends the game. The desktop `steam` command refuses to start while a
-#   game runs (wrapper below, keyed on the guard's /run/wolf-game-guard/game).
+# - wolf-game-guard: while a game container runs, LM Studio models are unloaded and
+#   `services.wolf.pauseUnits` are stopped, then restarted when it ends; starting one
+#   of those units ends the game. The two Steams (one library; two clients writing it
+#   corrupt it) are mutually exclusive the same way: a game start quits the desktop
+#   Steam and the stream's Steam waits for it, and the desktop `steam` command ends
+#   the game before it starts (wolf-stop-games.service, startable via polkit).
 # - config.toml is Wolf's own file (it saves pairings into it). The apps and
 #   hostname below are written over it before every start; everything else
 #   (paired_clients, ...) is kept.
@@ -55,6 +56,9 @@ let
       image = "ghcr.io/games-on-whales/steam:fedora";
       mounts = [
         "/home/${username}/.local/share/Steam/steamapps:/home/retro/.local/share/Steam/steamapps:rw"
+        # Hold Steam until the desktop Steam has quit (see wolf-game-guard.sh)
+        "${waitForDesktopSteam}:/etc/cont-init.d/05-wait-desktop-steam.sh:ro"
+        "${guardDir}:${guardDir}:ro"
       ]
       ++ map (path: "${path}:${path}:rw") cfg.extraLibraries;
       env = [
@@ -136,20 +140,50 @@ let
       '';
 
   gamePattern = "^WolfSteam_";
+  # wolf-game-guard's RuntimeDirectory: `game` while a game container runs,
+  # `desktop-steam` while the desktop Steam does
+  guardDir = "/run/wolf-game-guard";
   steamPackage = config.programs.steam.package;
-  # Shadows `steam` on PATH (desktop entry, launchers): two Steam clients writing one
-  # library corrupt it, so the desktop one waits for the stream's game to end.
+
+  # The two Steams share a library and two clients writing one library corrupt it, so
+  # whichever starts second quits the other first, like AI mode and the game do.
+
+  # Sourced (under set -e) by the GoW entrypoint before it starts Steam
+  waitForDesktopSteam = pkgs.writeText "wait-desktop-steam.sh" ''
+    waited=0
+    while [ -e ${guardDir}/desktop-steam ]; do
+      if [ "$waited" -eq 0 ]; then
+        gow_log "Waiting for the desktop Steam to quit, it shares the library"
+      fi
+      if [ "$waited" -ge 90 ]; then
+        gow_log "The desktop Steam is still running after 90s, not starting Steam"
+        exit 1
+      fi
+      sleep 1
+      waited=$((waited + 1))
+    done
+  '';
+
+  # Shadows `steam` on PATH (desktop entry, launchers): ends a running game first
   steamWrapper = lib.hiPrio (
     pkgs.writeShellApplication {
       name = "steam";
-      runtimeInputs = [ pkgs.libnotify ];
+      runtimeInputs = with pkgs; [
+        coreutils
+        libnotify
+        systemd
+      ];
       text = ''
         # -shutdown only stops a running client, so always let it through
-        if [ -e /run/wolf-game-guard/game ] && [[ " $* " != *" -shutdown "* ]]; then
-          msg="A Moonlight game is using the Steam library. Quit Steam on the stream first."
-          echo "steam: $msg" >&2
-          notify-send --app-name=Steam --icon=steam "Steam is in use by Moonlight" "$msg" || true
-          exit 1
+        if [ -e ${guardDir}/game ] && [[ " $* " != *" -shutdown "* ]]; then
+          notify-send --app-name=Steam --icon=steam "Ending the Moonlight game" \
+            "It shares the Steam library; Steam starts once it's closed." || true
+          # polkit lets the desktop user start just this unit (below)
+          systemctl start wolf-stop-games.service || true
+          for _ in $(seq 40); do
+            [ -e ${guardDir}/game ] || break
+            sleep 1
+          done
         fi
         exec ${steamPackage}/bin/steam "$@"
       '';
@@ -171,16 +205,24 @@ let
   stopGames = pkgs.writeShellApplication {
     name = "stop-wolf-games";
     runtimeInputs = with pkgs; [
+      coreutils
       gnugrep
       podman
     ];
     text = ''
       games=$(podman ps --filter status=running --format '{{.Names}}' | grep -E '${gamePattern}' || true)
-      if [ -n "$games" ]; then
-        echo "Ending Wolf game session(s) so this service gets the GPU: $games"
-        # shellcheck disable=SC2086
-        podman stop $games
-      fi
+      [ -n "$games" ] || exit 0
+      echo "Ending Wolf game session(s): $games"
+      # Let the stream's Steam save and exit cleanly first, then stop what's left
+      for game in $games; do
+        timeout 20 podman exec --user retro --env HOME=/home/retro "$game" steam -shutdown || true
+      done
+      for _ in $(seq 20); do
+        podman ps --filter status=running --format '{{.Names}}' | grep -E '${gamePattern}' >/dev/null || exit 0
+        sleep 1
+      done
+      # shellcheck disable=SC2086
+      podman stop $games || true
     '';
   };
 
@@ -282,11 +324,31 @@ in
           RuntimeDirectoryPreserve = true;
         };
       };
+
+      # For the desktop `steam` wrapper, which can't stop root's containers itself
+      wolf-stop-games = {
+        description = "End running Wolf game sessions";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe stopGames;
+        };
+      };
     }
     # "+": root even for User= units, "-": never block the unit from starting
     // lib.genAttrs cfg.pauseUnits (_: {
       serviceConfig.ExecStartPre = lib.mkBefore [ "-+${lib.getExe stopGames}" ];
     });
+
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            action.lookup("unit") == "wolf-stop-games.service" &&
+            action.lookup("verb") == "start" &&
+            subject.user == "${username}") {
+          return polkit.Result.YES;
+        }
+      });
+    '';
 
     systemd.tmpfiles.rules = [
       "d ${stateDir} 0755 root root -"
