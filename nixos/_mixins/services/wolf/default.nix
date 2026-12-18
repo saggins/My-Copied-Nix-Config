@@ -44,7 +44,7 @@ let
     runner = {
       type = "docker";
       name = "WolfSteam";
-      image = "ghcr.io/games-on-whales/steam:edge";
+      image = "ghcr.io/games-on-whales/steam:fedora";
       mounts = [ ];
       env = [
         "RUN_GAMESCOPE=1"
@@ -83,7 +83,7 @@ let
 
   managedConfig = (pkgs.formats.toml { }).generate "wolf-managed.toml" {
     hostname = hostname;
-    config_version = 6;
+    config_version = 7;
     profiles = [
       {
         # The profile Moonlight clients see
@@ -98,6 +98,7 @@ let
       ''
         import os
         import sys
+        import uuid
         import tomlkit
 
         managed_path, config_path = sys.argv[1], sys.argv[2]
@@ -110,6 +111,9 @@ let
                 config = tomlkit.load(f)
         else:
             config["paired_clients"] = []
+        # Wolf won't load a config without one
+        if "uuid" not in config:
+            config["uuid"] = str(uuid.uuid4())
 
         for key, value in managed.items():
             config[key] = value
