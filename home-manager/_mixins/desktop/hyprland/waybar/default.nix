@@ -36,6 +36,18 @@ let
     # https://github.com/hyprwm/Hyprland/issues/3655#issuecomment-1784217814
     text = builtins.readFile ./eyecandy-toggle.sh;
   };
+  nixSwitchCheck = pkgs.writeShellApplication {
+    name = "nix-switch-check";
+    runtimeInputs = with pkgs; [
+      coreutils
+      foot
+      gnugrep
+      jq
+      notify-desktop
+      tmux
+    ];
+    text = builtins.readFile ./nix-switch-check.sh;
+  };
   rofiAppGrid = pkgs.writeShellApplication {
     name = "rofi-appgrid";
     runtimeInputs = with pkgs; [
@@ -199,6 +211,36 @@ in
           background-color: #242536;
         }
 
+        #custom-nix-switch {
+          background-color: @base;
+          border-radius: 0.75rem;
+          color: @sapphire;
+          margin: 5px 1rem 0 0;
+          opacity: 0.9;
+          padding: 0.25rem 0.75rem;
+        }
+
+        #custom-nix-switch:hover {
+          background-color: #242536;
+        }
+
+        #custom-nix-switch.done {
+          color: @green;
+        }
+
+        #custom-nix-switch.password {
+          color: @yellow;
+        }
+
+        #custom-nix-switch.failed {
+          color: @red;
+        }
+
+        #custom-nix-switch.unseen {
+          background-color: @surface1;
+          opacity: 1;
+        }
+
         #tray {
           margin-right: 1rem;
           border-radius: 0.75rem;
@@ -329,6 +371,7 @@ in
             "custom/swaync"
           ];
           modules-right = [
+            "custom/nix-switch"
             "tray"
             "wireplumber"
             "pulseaudio#input"
@@ -493,6 +536,16 @@ in
             exec = "${lib.getExe tailscaleCheck}";
             on-click-middle = "${lib.getExe tailscaleToggle} toggle";
             on-click-right = "${lib.getExe tailscaleToggle} toggle-mullvad";
+            interval = 2;
+          };
+          # Shows up while the `nix-switch` tmux session exists and lights up
+          # when it has output you haven't seen; left-click attaches in foot.
+          "custom/nix-switch" = {
+            format = "<big>{}</big>";
+            return-type = "json";
+            exec = "${lib.getExe nixSwitchCheck}";
+            on-click = "${lib.getExe nixSwitchCheck} open";
+            on-click-right = "${lib.getExe nixSwitchCheck} dismiss";
             interval = 2;
           };
           bluetooth = {
