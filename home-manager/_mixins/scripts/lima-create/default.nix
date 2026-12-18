@@ -32,10 +32,13 @@ lib.mkIf (!isLightweight) {
     };
     packages = with pkgs; [ shellApplication ];
   };
+  programs.ujust.recipes = ''
+    [doc('Create a Lima VM from a template: blackace, defender or fighter')]
+    [group('vm')]
+    vm-create template:
+        @${shellApplication}/bin/${name} {{ quote(template) }}
+  '';
   programs.fish.shellAliases = {
-    create-blackace = "lima-create blackace";
-    create-defender = "lima-create defender";
-    create-fighter = "lima-create fighter";
     blackace = "limactl shell blackace";
     defender = "limactl shell defender";
     fighter = "limactl shell fighter";

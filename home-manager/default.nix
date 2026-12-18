@@ -269,16 +269,12 @@ in
     };
     fish = {
       enable = true;
+      # Drop-in replacements for other commands; one-off tasks are ujust recipes
       shellAliases = {
-        banner = lib.mkIf isLinux "${pkgs.figlet}/bin/figlet";
-        banner-color = lib.mkIf isLinux "${pkgs.figlet}/bin/figlet $argv | ${pkgs.dotacat}/bin/dotacat";
         brg = "${pkgs.bat-extras.batgrep}/bin/batgrep";
         cat = "${pkgs.bat}/bin/bat --paging=never";
-        clock = if isLinux then ''${pkgs.tty-clock}/bin/tty-clock -B -c -C 4 -f "%a, %d %b"'' else "";
-        dadjoke = ''${pkgs.curlMinimal}/bin/curl --header "Accept: text/plain" https://icanhazdadjoke.com/'';
         dmesg = "${pkgs.util-linux}/bin/dmesg --human --color=always";
         neofetch = "${fastfetch}/bin/fastfetch";
-        nix-switch = "${pkgs.tmux}/bin/tmux attach -t nix-switch";
         glow = "${pkgs.frogmouth}/bin/frogmouth";
         hr = ''${pkgs.hr}/bin/hr "─━"'';
         ip = lib.mkIf isLinux "${pkgs.iproute2}/bin/ip --color --brief";
@@ -286,23 +282,14 @@ in
         lm = lib.mkIf (!isLightweight) "${pkgs.lima-full}/bin/limactl";
         lolcat = "${pkgs.dotacat}/bin/dotacat";
         lsusb = "${pkgs.cyme}/bin/cyme --headings";
-        moon = "${pkgs.curlMinimal}/bin/curl -s wttr.in/Moon";
         more = "${pkgs.bat}/bin/bat";
         pq = "${pkgs.pueue}/bin/pueue";
         ruler = ''${pkgs.hr}/bin/hr "╭─³⁴⁵⁶⁷⁸─╮"'';
         screenfetch = "${fastfetch}/bin/fastfetch";
         speedtest = "${pkgs.speedtest-go}/bin/speedtest-go";
-        store-path = "${pkgs.uutils-coreutils-noprefix}/bin/readlink (${pkgs.which}/bin/which $argv)";
         top = "${pkgs.btop}/bin/btop";
         tree = "${pkgs.eza}/bin/eza --tree";
         wormhole = "${pkgs.wormhole-rs}/bin/wormhole-rs";
-        weather = "${lib.getExe pkgs.girouette} --quiet";
-        weather-home = "${lib.getExe pkgs.girouette} --quiet --location Basingstoke";
-        where-am-i = "${pkgs.geoclue2}/libexec/geoclue-2.0/demos/where-am-i";
-        lock-homeworkfolder = "fusermount -u ~/Vaults/HomeworkFolder";
-        unlock-homeworkfolder = "${pkgs.gocryptfs}/bin/gocryptfs ~/Crypt/HomeworkFolder ~/Vaults/HomeworkFolder";
-        lock-secrets = "fusermount -u ~/Vaults/Secrets";
-        unlock-secrets = "${pkgs.gocryptfs}/bin/gocryptfs ~/Crypt/Secrets ~/Vaults/Secrets";
       };
       shellInit = ''
         set fish_greeting ""
@@ -731,6 +718,73 @@ in
         set -g set-clipboard on
       '';
     };
+    ujust.recipes = ''
+      [doc('Tell a dad joke')]
+      [group('fun')]
+      dadjoke:
+          @${pkgs.curlMinimal}/bin/curl -s --header "Accept: text/plain" https://icanhazdadjoke.com/; echo
+
+      [doc('Show the phase of the moon')]
+      [group('fun')]
+      moon:
+          @${pkgs.curlMinimal}/bin/curl -s wttr.in/Moon
+
+      [doc('Show the weather, here or at a location')]
+      [group('info')]
+      weather location="":
+          @${lib.getExe pkgs.girouette} --quiet {{ if location == "" { "" } else { "--location " + quote(location) } }}
+
+      [doc('Show the weather at home')]
+      [group('info')]
+      weather-home: (weather "Basingstoke")
+
+      [doc('Attach to the tmux session running a nix switch')]
+      [group('nix')]
+      nix-switch:
+          @${pkgs.tmux}/bin/tmux attach -t nix-switch
+
+      [doc('Print the store path behind a command')]
+      [group('nix')]
+      store-path command:
+          @${pkgs.uutils-coreutils-noprefix}/bin/readlink -f "$(${pkgs.which}/bin/which {{ quote(command) }})"
+    ''
+    + lib.optionalString isLinux ''
+
+      [doc('Print text as a big banner')]
+      [group('fun')]
+      banner +text:
+          @${pkgs.figlet}/bin/figlet {{ quote(text) }}
+
+      [doc('Print text as a big rainbow banner')]
+      [group('fun')]
+      banner-color +text:
+          @${pkgs.figlet}/bin/figlet {{ quote(text) }} | ${pkgs.dotacat}/bin/dotacat
+
+      [doc('Show a full-screen clock')]
+      [group('fun')]
+      clock:
+          @${pkgs.tty-clock}/bin/tty-clock -B -c -C 4 -f "%a, %d %b"
+
+      [doc('Show where GeoClue thinks this machine is')]
+      [group('info')]
+      where-am-i:
+          @${pkgs.geoclue2}/libexec/geoclue-2.0/demos/where-am-i
+
+      [doc('List the gocryptfs vaults in ~/Crypt')]
+      [group('vaults')]
+      vaults:
+          @ls "$HOME/Crypt"
+
+      [doc('Mount ~/Crypt/<name> on ~/Vaults/<name>, e.g. Secrets or HomeworkFolder')]
+      [group('vaults')]
+      vault-unlock name:
+          @${pkgs.gocryptfs}/bin/gocryptfs "$HOME/Crypt/{{ name }}" "$HOME/Vaults/{{ name }}"
+
+      [doc('Unmount ~/Vaults/<name>')]
+      [group('vaults')]
+      vault-lock name:
+          @fusermount -u "$HOME/Vaults/{{ name }}"
+    '';
     yazi = {
       enable = true;
       # Keep legacy wrapper name (stateVersion < 26.05 default changed "yy" -> "y").
