@@ -46,6 +46,30 @@ let
     "194.242.2.6#family.dns.mullvad.net"
     "2a07:e340::6#family.dns.mullvad.net"
   ];
+  # Cloudflare, after Mullvad in each list: resolved moves on to the next server when one
+  # times out (workhorse can't reach Mullvad at all), and while it waits on a dead one every
+  # NXDOMAIN takes ~2 min, stalling nscd and everything that resolves users through it.
+  # - https://developers.cloudflare.com/1.1.1.1/setup/
+  cloudflareDns = [
+    "1.1.1.1#cloudflare-dns.com"
+    "1.0.0.1#cloudflare-dns.com"
+    "2606:4700:4700::1111#cloudflare-dns.com"
+    "2606:4700:4700::1001#cloudflare-dns.com"
+  ];
+  # security.cloudflare-dns.com; malware
+  cloudflareBlockmalwareDns = [
+    "1.1.1.2#security.cloudflare-dns.com"
+    "1.0.0.2#security.cloudflare-dns.com"
+    "2606:4700:4700::1112#security.cloudflare-dns.com"
+    "2606:4700:4700::1002#security.cloudflare-dns.com"
+  ];
+  # family.cloudflare-dns.com; malware, adult
+  cloudflareFamilyDns = [
+    "1.1.1.3#family.cloudflare-dns.com"
+    "1.0.0.3#family.cloudflare-dns.com"
+    "2606:4700:4700::1113#family.cloudflare-dns.com"
+    "2606:4700:4700::1003#family.cloudflare-dns.com"
+  ];
   # https://adguard-dns.io/en/public-dns.html
   adguardDns = [
     "94.140.14.140#unfiltered.adguard-dns.com"
@@ -66,10 +90,14 @@ let
     "2a10:50c0::bad2:ff#family.adguard-dns.com"
   ];
 
-  fallbackDns = if useDoT == "true" then mullvadDns else adguardDns;
+  fallbackDns = if useDoT == "true" then mullvadDns ++ cloudflareDns else adguardDns;
   userDns = {
-    louise = if useDoT == "true" then mullvadBlockmalwareDns else adguardBlockmalwareDns;
-    agatha = if useDoT == "true" then mullvadFamilyDns else adguardFamilyDns;
+    louise =
+      if useDoT == "true" then
+        mullvadBlockmalwareDns ++ cloudflareBlockmalwareDns
+      else
+        adguardBlockmalwareDns;
+    agatha = if useDoT == "true" then mullvadFamilyDns ++ cloudflareFamilyDns else adguardFamilyDns;
   };
 in
 {
