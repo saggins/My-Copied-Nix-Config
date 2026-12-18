@@ -8,8 +8,12 @@
 # - Pair: start pairing in Moonlight, then open the PIN URL Wolf logs:
 #   `journalctl -u podman-wolf -f | grep -i pin`.
 # - Logs: `journalctl -u podman-wolf -f`; app containers: `podman ps` (WolfSteam_*).
-# - Steam's home (login, library, Proton) is /etc/wolf/profile_data/<profile>/Steam,
-#   separate from the desktop Steam so both can run at once.
+# - Steam's home (login, settings) is /etc/wolf/<client>/Steam, one per paired client.
+#   Its library is the desktop Steam's steamapps, bind-mounted (both run as uid 1000).
+# - wolf-game-guard: while a game container runs, the desktop Steam is closed (two
+#   clients writing one library corrupt it), LM Studio models are unloaded and
+#   `services.wolf.pauseUnits` are stopped, then restarted when it ends. Starting one
+#   of those units ends the game. Starting the desktop Steam mid-game isn't blocked.
 # - config.toml is Wolf's own file (it saves pairings into it). The apps and
 #   hostname below are written over it before every start; everything else
 #   (paired_clients, ...) is kept.
@@ -18,13 +22,16 @@
 #   the desktop user isn't in; otherwise the desktop (sangmin is in `input`) would
 #   pick up the streamed controller too.
 {
+  config,
   hostname,
   lib,
   pkgs,
+  username,
   ...
 }:
 let
   installOn = [ "blackchungus" ];
+  cfg = config.services.wolf;
 
   # Wolf hands these to the app containers it starts as host bind paths, so they
   # are mounted into the Wolf container at the same path. /run/wolf is the
@@ -45,7 +52,9 @@ let
       type = "docker";
       name = "WolfSteam";
       image = "ghcr.io/games-on-whales/steam:fedora";
-      mounts = [ ];
+      mounts = [
+        "/home/${username}/.local/share/Steam/steamapps:/home/retro/.local/share/Steam/steamapps:rw"
+      ];
       env = [
         "RUN_GAMESCOPE=1"
         "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/*"
@@ -124,6 +133,36 @@ let
         os.replace(config_path + ".tmp", config_path)
       '';
 
+  gamePattern = "^WolfSteam_";
+  gameGuard = pkgs.writeShellApplication {
+    name = "wolf-game-guard";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      jq
+      podman
+      procps
+      systemd
+      util-linux
+    ];
+    text = builtins.readFile ./wolf-game-guard.sh;
+  };
+  stopGames = pkgs.writeShellApplication {
+    name = "stop-wolf-games";
+    runtimeInputs = with pkgs; [
+      gnugrep
+      podman
+    ];
+    text = ''
+      games=$(podman ps --filter status=running --format '{{.Names}}' | grep -E '${gamePattern}' || true)
+      if [ -n "$games" ]; then
+        echo "Ending Wolf game session(s) so this service gets the GPU: $games"
+        # shellcheck disable=SC2086
+        podman stop $games
+      fi
+    '';
+  };
+
   # Must sort before 73-seat-late.rules, which turns the uaccess tag into an ACL
   # for the active seat's user; extraRules would land in 99-local.rules.
   udevRules = pkgs.writeTextFile {
@@ -141,64 +180,100 @@ let
     '';
   };
 in
-lib.mkIf (lib.elem hostname installOn) {
-  users.groups.${inputGroup} = { };
-  services.udev.packages = [ udevRules ];
-
-  # Wolf drives app containers through the Docker API; podman serves it
-  virtualisation.podman.dockerSocket.enable = true;
-
-  virtualisation.oci-containers.containers.wolf = {
-    image = "ghcr.io/games-on-whales/wolf:stable";
-    environment = {
-      WOLF_RENDER_NODE = renderNode;
-      HOST_APPS_STATE_FOLDER = stateDir;
-      XDG_RUNTIME_DIR = runtimeDir;
-      WOLF_STOP_CONTAINER_ON_EXIT = "TRUE";
-    };
-    volumes = [
-      "${stateDir}:${stateDir}:rw"
-      "${runtimeDir}:${runtimeDir}:rw"
-      "/run/podman/podman.sock:/var/run/docker.sock:rw"
-      "/dev:/dev:rw"
-      "/run/udev:/run/udev:rw"
-    ];
-    extraOptions = [
-      "--network=host"
-      "--ipc=host"
-      "--device=/dev/dri"
-      "--device=/dev/uinput"
-      "--device=/dev/uhid"
-      "--device-cgroup-rule=c 13:* rmw"
-      "--security-opt=label=disable"
-    ];
-  };
-
-  systemd.services.podman-wolf = {
-    requires = [ "podman.socket" ];
-    after = [ "podman.socket" ];
-    preStart = lib.mkAfter ''
-      ${syncConfig} ${managedConfig} ${stateDir}/cfg/config.toml
+{
+  options.services.wolf.pauseUnits = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    description = ''
+      systemd units (without .service) that give way to a Wolf game session: stopped
+      while one runs and started again after. Starting one ends the running game.
     '';
   };
 
-  systemd.tmpfiles.rules = [
-    "d ${stateDir} 0755 root root -"
-    "d ${runtimeDir} 0755 root root -"
-  ];
+  config = lib.mkIf (lib.elem hostname installOn) {
+    users.groups.${inputGroup} = { };
+    services.udev.packages = [ udevRules ];
 
-  networking.firewall = {
-    # HTTPS, HTTP (pairing), RTSP
-    allowedTCPPorts = [
-      47984
-      47989
-      48010
+    # Wolf drives app containers through the Docker API; podman serves it
+    virtualisation.podman.dockerSocket.enable = true;
+
+    virtualisation.oci-containers.containers.wolf = {
+      image = "ghcr.io/games-on-whales/wolf:stable";
+      environment = {
+        WOLF_RENDER_NODE = renderNode;
+        HOST_APPS_STATE_FOLDER = stateDir;
+        XDG_RUNTIME_DIR = runtimeDir;
+        WOLF_STOP_CONTAINER_ON_EXIT = "TRUE";
+      };
+      volumes = [
+        "${stateDir}:${stateDir}:rw"
+        "${runtimeDir}:${runtimeDir}:rw"
+        "/run/podman/podman.sock:/var/run/docker.sock:rw"
+        "/dev:/dev:rw"
+        "/run/udev:/run/udev:rw"
+      ];
+      extraOptions = [
+        "--network=host"
+        "--ipc=host"
+        "--device=/dev/dri"
+        "--device=/dev/uinput"
+        "--device=/dev/uhid"
+        "--device-cgroup-rule=c 13:* rmw"
+        "--security-opt=label=disable"
+      ];
+    };
+
+    systemd.services = {
+      podman-wolf = {
+        requires = [ "podman.socket" ];
+        after = [ "podman.socket" ];
+        preStart = lib.mkAfter ''
+          ${syncConfig} ${managedConfig} ${stateDir}/cfg/config.toml
+        '';
+      };
+
+      wolf-game-guard = {
+        description = "Give the GPU and Steam library to Wolf game sessions";
+        after = [ "podman-wolf.service" ] ++ map (u: "${u}.service") cfg.pauseUnits;
+        wantedBy = [ "multi-user.target" ];
+        environment = {
+          PAUSE_UNITS = lib.concatStringsSep " " cfg.pauseUnits;
+          DESKTOP_USER = username;
+          GAME_PATTERN = gamePattern;
+        };
+        serviceConfig = {
+          ExecStart = lib.getExe gameGuard;
+          Restart = "always";
+          RestartSec = 5;
+          # Keep the record of what it stopped across its own restarts
+          RuntimeDirectory = "wolf-game-guard";
+          RuntimeDirectoryPreserve = true;
+        };
+      };
+    }
+    # "+": root even for User= units, "-": never block the unit from starting
+    // lib.genAttrs cfg.pauseUnits (_: {
+      serviceConfig.ExecStartPre = lib.mkBefore [ "-+${lib.getExe stopGames}" ];
+    });
+
+    systemd.tmpfiles.rules = [
+      "d ${stateDir} 0755 root root -"
+      "d ${runtimeDir} 0755 root root -"
     ];
-    # Control, video, audio
-    allowedUDPPorts = [
-      47999
-      48100
-      48200
-    ];
+
+    networking.firewall = {
+      # HTTPS, HTTP (pairing), RTSP
+      allowedTCPPorts = [
+        47984
+        47989
+        48010
+      ];
+      # Control, video, audio
+      allowedUDPPorts = [
+        47999
+        48100
+        48200
+      ];
+    };
   };
 }
