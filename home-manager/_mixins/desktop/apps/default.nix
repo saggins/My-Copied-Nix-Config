@@ -15,6 +15,7 @@ let
 in
 {
   imports = [
+    ./claude-desktop
     ./graphics-production
     ./signal-desktop
     ./ulauncher

@@ -51,6 +51,9 @@
     # nixpkgs and get vuln scanned; the lock updater bumps the source.
     pebble-ring-src.url = "github:saggins/Pebble-rs-stuff";
     pebble-ring-src.flake = false;
+    # Claude Desktop (official Linux beta .deb, repackaged for Nix; not in nixpkgs yet).
+    claude-desktop.url = "github:poeck/claude-desktop-nix-flake";
+    claude-desktop.inputs.nixpkgs.follows = "nixpkgs";
     pwndbg.url = "github:pwndbg/pwndbg";
     # Nexus download proxy for MO2 (workhorse). On the tailnet-only Gitea, so the lock
     # updater (on GitHub's runners) leaves it out; bump it with
