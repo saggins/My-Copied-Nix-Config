@@ -1,5 +1,6 @@
 {
   config,
+  hostname,
   inputs,
   isLightweight,
   isLima,
@@ -9,6 +10,7 @@
   pkgs,
   platform,
   stateVersion,
+  tailNet,
   username,
   ...
 }:
@@ -747,6 +749,24 @@ in
       [group('nix')]
       store-path command:
           @${pkgs.uutils-coreutils-noprefix}/bin/readlink -f "$(${pkgs.which}/bin/which {{ quote(command) }})"
+    ''
+    # nh-host is installed by the NixOS config, so only offer these on NixOS hosts
+    + lib.optionalString (builtins.pathExists ../nixos/${hostname}) ''
+
+      [doc('Build this NixOS host')]
+      [group('nix')]
+      build-host:
+          @nh-host build
+
+      [doc('Build and switch this NixOS host')]
+      [group('nix')]
+      switch-host:
+          @nh-host switch
+
+      [doc('Build bastion here and push it over Tailscale SSH; the VPS is too small to build itself')]
+      [group('nix')]
+      switch-vps-host:
+          @nh-host switch bastion.${tailNet}
     ''
     + lib.optionalString isLinux ''
 
