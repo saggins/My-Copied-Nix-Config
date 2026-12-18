@@ -13,7 +13,8 @@
 # - wolf-game-guard: while a game container runs, the desktop Steam is closed (two
 #   clients writing one library corrupt it), LM Studio models are unloaded and
 #   `services.wolf.pauseUnits` are stopped, then restarted when it ends. Starting one
-#   of those units ends the game. Starting the desktop Steam mid-game isn't blocked.
+#   of those units ends the game. The desktop `steam` command refuses to start while a
+#   game runs (wrapper below, keyed on the guard's /run/wolf-game-guard/game).
 # - config.toml is Wolf's own file (it saves pairings into it). The apps and
 #   hostname below are written over it before every start; everything else
 #   (paired_clients, ...) is kept.
@@ -135,6 +136,25 @@ let
       '';
 
   gamePattern = "^WolfSteam_";
+  steamPackage = config.programs.steam.package;
+  # Shadows `steam` on PATH (desktop entry, launchers): two Steam clients writing one
+  # library corrupt it, so the desktop one waits for the stream's game to end.
+  steamWrapper = lib.hiPrio (
+    pkgs.writeShellApplication {
+      name = "steam";
+      runtimeInputs = [ pkgs.libnotify ];
+      text = ''
+        # -shutdown only stops a running client, so always let it through
+        if [ -e /run/wolf-game-guard/game ] && [[ " $* " != *" -shutdown "* ]]; then
+          msg="A Moonlight game is using the Steam library. Quit Steam on the stream first."
+          echo "steam: $msg" >&2
+          notify-send --app-name=Steam --icon=steam "Steam is in use by Moonlight" "$msg" || true
+          exit 1
+        fi
+        exec ${steamPackage}/bin/steam "$@"
+      '';
+    }
+  );
   gameGuard = pkgs.writeShellApplication {
     name = "wolf-game-guard";
     runtimeInputs = with pkgs; [
@@ -202,6 +222,7 @@ in
 
   config = lib.mkIf (lib.elem hostname installOn) {
     users.groups.${inputGroup} = { };
+    environment.systemPackages = lib.optional config.programs.steam.enable steamWrapper;
     services.udev.packages = [ udevRules ];
 
     # Wolf drives app containers through the Docker API; podman serves it
@@ -250,6 +271,7 @@ in
           PAUSE_UNITS = lib.concatStringsSep " " cfg.pauseUnits;
           DESKTOP_USER = username;
           GAME_PATTERN = gamePattern;
+          STEAM_BIN = "${steamPackage}/bin/steam";
         };
         serviceConfig = {
           ExecStart = lib.getExe gameGuard;

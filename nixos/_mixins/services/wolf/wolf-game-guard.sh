@@ -3,7 +3,7 @@
 # Studio models and close the desktop Steam (it shares the library with the container).
 # When the last game container is gone, start again the units it stopped. Starting one of
 # PAUSE_UNITS while a game runs ends the game instead (ExecStartPre in default.nix).
-# Env: PAUSE_UNITS (space-separated), DESKTOP_USER, GAME_PATTERN.
+# Env: PAUSE_UNITS (space-separated), DESKTOP_USER, GAME_PATTERN, STEAM_BIN.
 STATE_DIR=/run/wolf-game-guard
 STOPPED="$STATE_DIR/stopped"
 GAME_FLAG="$STATE_DIR/game"
@@ -37,7 +37,8 @@ game_started() {
   fi
   if pgrep -u "$DESKTOP_USER" -f 'ubuntu12_32/steam( |$)' >/dev/null; then
     echo "Closing the desktop Steam, the game session uses its library"
-    as_user /run/current-system/sw/bin/steam -shutdown
+    # The real binary: the `steam` on PATH refuses to start mid-game (default.nix)
+    as_user "$STEAM_BIN" -shutdown
   fi
 }
 
