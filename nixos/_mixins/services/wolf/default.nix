@@ -54,7 +54,8 @@ let
       image = "ghcr.io/games-on-whales/steam:fedora";
       mounts = [
         "/home/${username}/.local/share/Steam/steamapps:/home/retro/.local/share/Steam/steamapps:rw"
-      ];
+      ]
+      ++ map (path: "${path}:${path}:rw") cfg.extraLibraries;
       env = [
         "RUN_GAMESCOPE=1"
         "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/*"
@@ -187,6 +188,15 @@ in
     description = ''
       systemd units (without .service) that give way to a Wolf game session: stopped
       while one runs and started again after. Starting one ends the running game.
+    '';
+  };
+
+  options.services.wolf.extraLibraries = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    description = ''
+      Host paths holding extra Steam library folders, bind-mounted into the stream's
+      Steam container at the same path so a library entry works in both Steams.
     '';
   };
 

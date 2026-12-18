@@ -16,6 +16,7 @@
     ./secureboot.nix
     ./vr.nix
     ./lmstudio.nix
+    ./steam-library.nix
   ];
 
   boot = {
