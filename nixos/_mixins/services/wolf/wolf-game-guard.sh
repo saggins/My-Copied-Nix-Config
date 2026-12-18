@@ -12,8 +12,9 @@ GAME_FLAG="$STATE_DIR/game"
 DESKTOP_FLAG="$STATE_DIR/desktop-steam"
 read -r -a units <<<"$PAUSE_UNITS"
 user_home="/home/$DESKTOP_USER"
-# The stream's Steam runs as the same uid from /home/retro, so match on the home path
-desktop_steam="$user_home/\.local/share/Steam/ubuntu12_32/steam( |$)"
+# The client binary: steamrt64/steam today, ubuntu12_32/steam on older clients. The
+# stream's Steam runs as the same uid from /home/retro, so match on the home path.
+desktop_steam="$user_home/\.local/share/Steam/(steamrt64|ubuntu12_32)/steam( |$)"
 
 games_running() {
   # Not grep -q: exiting early would SIGPIPE podman and trip pipefail
