@@ -6,7 +6,10 @@
 # - Firmware: firmware.config was made with Klipper's `make menuconfig` (STM32G0B1, 8KiB
 #   bootloader, 8MHz crystal, USB on PA11/PA12); regenerate it with `klipper-genconf`.
 #   Build: nix build .#nixosConfigurations.blackchungus.config.services.klipper.firmwares.mcu.package
-#   then copy result/klipper.bin to a microSD card as firmware.bin.
+#   The board's microSD slot is dead, so flash over SWD with the Raspberry Pi Debug Probe
+#   (SC->SWCLK, SD->SWDIO, GND->GND; board powered by the printer), keeping BTT's bootloader:
+#   openocd -f interface/cmsis-dap.cfg -f target/stm32g0x.cfg \
+#     -c "program result/klipper.bin 0x08002000 verify reset exit"
 {
   hostname,
   lib,
