@@ -50,6 +50,9 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
         "::1/128"
       ];
       history = { };
+      # OctoPrint-compatible upload API, so PrusaSlicer's "Send to printer" works
+      # (physical printer: host type OctoPrint, 10.0.0.123:8088, no API key)
+      octoprint_compat = { };
     };
   };
 
