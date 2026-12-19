@@ -1,8 +1,9 @@
 # Klipper + Moonraker + Mainsail for the Ender 3 Pro (BTT SKR Mini E3 V3) on blackchungus.
 # - Web UI: http://10.0.0.123:8088 (Caddy serves Mainsail and proxies Moonraker), LAN only.
 # - printer.cfg lives here; Klipper rewrites /var/lib/moonraker/config/printer.cfg from it on
-#   every restart, keeping the SAVE_CONFIG block (PID, z_offset, meshes). Edits made in
-#   Mainsail's editor are lost on restart; change ./printer.cfg instead.
+#   every restart, keeping the SAVE_CONFIG block, but options set in ./printer.cfg win over
+#   it: PID and z_offset results go in ./printer.cfg, only bed meshes rely on SAVE_CONFIG.
+#   Edits made in Mainsail's editor are lost on restart; change ./printer.cfg instead.
 # - Firmware: firmware.config was made with Klipper's `make menuconfig` (STM32G0B1, 8KiB
 #   bootloader, 8MHz crystal, USB on PA11/PA12); regenerate it with `klipper-genconf`.
 #   Build: nix build .#nixosConfigurations.blackchungus.config.services.klipper.firmwares.mcu.package
