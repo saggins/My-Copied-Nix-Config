@@ -15,6 +15,7 @@ let
 in
 {
   imports = [
+    ./3d-printing
     ./claude-desktop
     ./graphics-production
     ./signal-desktop
