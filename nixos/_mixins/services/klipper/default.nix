@@ -12,6 +12,7 @@
 #   openocd -f interface/cmsis-dap.cfg -f target/stm32g0x.cfg \
 #     -c "program result/klipper.bin 0x08002000 verify reset exit"
 {
+  config,
   hostname,
   lib,
   pkgs,
@@ -55,6 +56,10 @@ lib.mkIf (lib.elem "${hostname}" installOn) {
       octoprint_compat = { };
     };
   };
+
+  # The module only copies /etc/moonraker.cfg when Moonraker starts and doesn't restart it
+  # when that file changes, so settings changes would otherwise wait for a reboot
+  systemd.services.moonraker.restartTriggers = [ config.environment.etc."moonraker.cfg".source ];
 
   systemd.tmpfiles.rules = [
     "d ${stateDir}/config 0755 moonraker moonraker - -"
