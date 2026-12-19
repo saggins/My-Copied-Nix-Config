@@ -20,6 +20,7 @@
     ./hermes-agent
     ./miyo
     ./vrising
+    ./klipper
     ./goodnotes-sync
     ./homepage
     ./wolf
