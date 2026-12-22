@@ -26,8 +26,8 @@ in
   # which enables ZFS (broken on the 7.3 kernel) and installer tools
   imports = [ (modulesPath + "/installer/sd-card/sd-image.nix") ];
 
+  image.baseName = "printpi";
   sdImage = {
-    imageName = "printpi.img";
     compressImage = false;
     # Pi 3 only: GPU firmware, U-Boot and the 3B device trees (from sd-image-aarch64.nix)
     populateFirmwareCommands =
@@ -104,9 +104,9 @@ in
     networkConfig.DHCP = "ipv4";
     linkConfig.RequiredForOnline = "routable";
   };
-  services.resolved = {
-    dnsovertls = lib.mkForce "false";
-    fallbackDns = lib.mkForce [ ];
+  services.resolved.settings.Resolve = {
+    DNSOverTLS = lib.mkForce "false";
+    FallbackDNS = lib.mkForce [ ];
   };
 
   # printpi.local, so `nh-host switch printpi.local` finds it (lightweight hosts have
