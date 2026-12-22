@@ -124,6 +124,7 @@ in
   # LAN only, both ways.
   # In: refuse new connections from anything but the LAN (and IPv6 link-local).
   # Out: the LAN, DHCP, multicast (mDNS) and NTP only; the Pi has no clock of its own.
+  # Exception: the moonraker user may open HTTPS connections, for the Discord webhook below.
   networking.firewall = {
     extraCommands = ''
       iptables -I nixos-fw ! -i lo -m conntrack --ctstate NEW ! -s ${lan} -j nixos-fw-refuse
@@ -137,6 +138,7 @@ in
       iptables -A lan-only-out -d 255.255.255.255 -j RETURN
       iptables -A lan-only-out -p udp --dport 67 -j RETURN
       iptables -A lan-only-out -p udp --dport 123 -j RETURN
+      iptables -A lan-only-out -p tcp --dport 443 -m owner --uid-owner ${toString config.users.users.moonraker.uid} -j RETURN
       iptables -A lan-only-out -j REJECT
       iptables -C OUTPUT -j lan-only-out 2>/dev/null || iptables -A OUTPUT -j lan-only-out
 
@@ -152,6 +154,29 @@ in
       iptables -D OUTPUT -j lan-only-out 2>/dev/null || true
       ip6tables -D OUTPUT -j lan-only-out 2>/dev/null || true
     '';
+  };
+
+  # Print alerts on Discord. The webhook URL is a password (anyone who has it can post), so it
+  # is not in this repo: Moonraker reads it from /var/lib/moonraker/moonraker.secrets, which
+  # is written by hand (owner moonraker, mode 0600) and has to be recreated on a new install:
+  #   {"discord": {"webhook": "https://discord.com/api/webhooks/..."}}
+  # Without that file Moonraker only shows a warning. A Klipper shutdown ("Timer too close",
+  # printer unplugged) arrives as paused or error; a Pi that lost power can't send anything.
+  services.moonraker.settings."notifier discord" = {
+    url = "{secrets.discord.webhook}";
+    events = "started, paused, complete, error, cancelled";
+    title = "Ender 3 Pro: print {event_name}";
+    body = lib.concatStrings [
+      "{event_args[1].filename}"
+      "{% if event_name != 'started' %}"
+      "{% set minutes = (event_args[1].total_duration / 60) | int %}"
+      " after {minutes // 60} h {minutes % 60} min"
+      "{% endif %}"
+      "{% if event_args[1].message %}. {event_args[1].message}{% endif %}"
+      "{% if event_name == 'paused' %}"
+      ". If you didn't pause it, Klipper probably shut down: http://printpi.local:8088"
+      "{% endif %}"
+    ];
   };
 
   nix = {
