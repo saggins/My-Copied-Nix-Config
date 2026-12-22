@@ -172,4 +172,9 @@ in
   nix.optimise.automatic = false;
   programs.nh.clean.enable = lib.mkForce false;
   services.fstrim.enable = lib.mkForce false;
+  # Nor the man page search index (mandb.service): it took 13 minutes after boot
+  documentation.man.cache = {
+    enable = lib.mkForce false;
+    generateAtRuntime = lib.mkForce false;
+  };
 }
