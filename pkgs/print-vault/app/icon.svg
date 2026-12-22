@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="#d9521b"/>
+  <!-- isometric cube: a saved print -->
+  <polygon points="64,28 96,46 64,64 32,46" fill="#fff3ea"/>
+  <polygon points="32,46 64,64 64,100 32,82" fill="#f5c7a9"/>
+  <polygon points="96,46 64,64 64,100 96,82" fill="#e9a279"/>
+  <!-- check mark: it came out right -->
+  <circle cx="94" cy="94" r="18" fill="#ffffff"/>
+  <polyline points="84,94 91,101 104,86" fill="none" stroke="#2e8b57" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

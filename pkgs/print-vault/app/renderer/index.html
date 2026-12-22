@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+  <title>Print Vault</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <header class="side-head">
+      <h1>Print Vault</h1>
+      <div class="row">
+        <button id="btn-new" class="primary" title="Add a print (Ctrl+N)">+ New print</button>
+        <button id="btn-settings" class="icon" title="Settings">⚙</button>
+      </div>
+      <input id="search" type="search" placeholder="Search name, tags, notes…" />
+      <div id="tag-filter" class="tags"></div>
+    </header>
+    <ul id="print-list"></ul>
+    <footer class="side-foot">
+      <span id="lib-path" class="muted"></span>
+      <button id="btn-open-lib" class="link">open folder</button>
+    </footer>
+  </aside>
+
+  <main id="detail">
+    <div id="empty" class="empty">
+      <p>Pick a print on the left, or add one.</p>
+      <p class="muted">Drop STL / STEP / 3MF files onto a print to save them.</p>
+    </div>
+    <div id="print" hidden></div>
+  </main>
+
+  <footer id="queue" hidden>
+    <span id="queue-count"></span>
+    <button id="btn-slice" class="primary">Open in PrusaSlicer</button>
+    <button id="btn-export">Export to folder…</button>
+    <button id="btn-queue-clear" class="link">clear</button>
+  </footer>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Settings</h2>
+      <label>Library folder
+        <div class="row">
+          <input id="set-library" type="text" />
+          <button type="button" id="set-library-pick">Choose…</button>
+        </div>
+        <small class="muted">Each print is a folder with <code>print.json</code> and <code>files/</code>. This folder is what a future WebDAV sync will mirror.</small>
+      </label>
+      <label>Slicer command
+        <input id="set-slicer" type="text" placeholder="prusa-slicer" />
+        <small class="muted">Queued files are appended. Flatpak beta: <code>flatpak run com.prusa3d.PrusaSlicer</code></small>
+      </label>
+      <menu>
+        <button value="cancel">Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <div id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

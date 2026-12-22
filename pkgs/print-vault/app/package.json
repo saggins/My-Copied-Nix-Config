@@ -1,0 +1,12 @@
+{
+  "name": "print-vault",
+  "version": "0.1.0",
+  "description": "Keep the 3D prints that came out right: files, what was changed, and when they were printed",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  }
+}

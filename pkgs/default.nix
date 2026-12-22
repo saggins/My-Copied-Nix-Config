@@ -13,6 +13,7 @@ pkgs: inputs: {
   station = pkgs.callPackage ./station { };
   # wavebox = pkgs.callPackage ./wavebox { };
   nerd-font-patcher = pkgs.callPackage ./nerd-font-patcher { };
+  print-vault = pkgs.callPackage ./print-vault { };
 
   # Local packages to prevent unintended upgrades or carrying patches
   gotosocial = pkgs.callPackage ./gotosocial { };
