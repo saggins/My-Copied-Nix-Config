@@ -163,7 +163,13 @@ in
       min-free = 512 * 1024 * 1024;
       max-free = 2 * 1024 * 1024 * 1024;
     };
-    optimise.automatic = true;
   };
-  programs.nh.clean.extraArgs = lib.mkForce "--keep-since 7d --keep 3";
+
+  # No scheduled disk work: the USB stick is slow and shares the Pi's one USB bus with the
+  # printer, and nix-optimise starting mid-print shut Klipper down ("Timer too close",
+  # 2026-12-21). The stick has plenty of room; when it fills up, run `sudo nh clean all`
+  # on the Pi while nothing is printing. Don't deploy during a print either.
+  nix.optimise.automatic = false;
+  programs.nh.clean.enable = lib.mkForce false;
+  services.fstrim.enable = lib.mkForce false;
 }
