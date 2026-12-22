@@ -27,7 +27,7 @@
   <main id="detail">
     <div id="empty" class="empty">
       <p>Pick a print on the left, or add one.</p>
-      <p class="muted">Drop STL / STEP / 3MF files onto a print to save them.</p>
+      <p class="muted">Drop STL / STEP / 3MF files here to start a new print from them.</p>
     </div>
     <div id="print" hidden></div>
   </main>
@@ -56,6 +56,19 @@
       <menu>
         <button value="cancel">Cancel</button>
         <button value="save" class="primary">Save</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="new-print">
+    <form method="dialog">
+      <h2>New print</h2>
+      <label>Name
+        <input id="new-print-name" type="text" placeholder="UMM lock and stand" autofocus />
+      </label>
+      <menu>
+        <button value="cancel" type="button" id="new-print-cancel">Cancel</button>
+        <button value="create" class="primary">Create</button>
       </menu>
     </form>
   </dialog>

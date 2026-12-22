@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('vault', {
     open: call('files:open'),
   },
   openExternal: call('shell:openExternal'),
-  // Dropped File objects no longer carry .path in current Electron; resolve them here.
-  pathsFor: (fileList) => Array.from(fileList).map((f) => webUtils.getPathForFile(f)).filter(Boolean),
+  // Dropped File objects no longer carry .path in current Electron; resolve them here,
+  // one File at a time (a FileList does not survive the context bridge).
+  pathFor: (file) => webUtils.getPathForFile(file),
 });

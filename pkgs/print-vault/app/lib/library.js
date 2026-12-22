@@ -145,9 +145,35 @@ class Library {
     const ids = [];
     for (const e of entries) {
       if (!e.isDirectory() || e.name.startsWith('.')) continue;
-      if (fssync.existsSync(path.join(this.root, e.name, PRINT_JSON))) ids.push(e.name);
+      if (fssync.existsSync(path.join(this.root, e.name, PRINT_JSON)) || (await this.adoptFolder(e.name))) ids.push(e.name);
     }
     return ids.sort();
+  }
+
+  /**
+   * A folder made by hand in the library (no print.json) becomes a print named after the
+   * folder: loose files move into files/ and are listed in its first version. Returns false
+   * for an empty folder, which is left alone.
+   */
+  async adoptFolder(dirName) {
+    const dir = this.dir(dirName);
+    const loose = (await fs.readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && !e.name.startsWith('.'));
+    let inFiles = [];
+    try {
+      inFiles = (await fs.readdir(this.filesDir(dirName), { withFileTypes: true })).filter((e) => e.isFile() && !e.name.startsWith('.'));
+    } catch {
+      /* no files/ yet */
+    }
+    if (!loose.length && !inFiles.length) return false;
+    await fs.mkdir(this.filesDir(dirName), { recursive: true });
+    for (const e of loose) {
+      const name = await this.uniqueFileName(dirName, e.name);
+      await fs.rename(path.join(dir, e.name), this.filePath(dirName, name));
+    }
+    const p = newPrint({ id: dirName, name: dirName.replace(/[_-]+/g, ' ') });
+    await this.write(p);
+    await this.adoptOrphans(dirName);
+    return true;
   }
 
   async get(id) {

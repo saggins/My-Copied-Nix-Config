@@ -301,7 +301,7 @@ function renderVersion(p, v, index, bind) {
   card.addEventListener('drop', async (e) => {
     e.preventDefault();
     card.classList.remove('drop');
-    const paths = vault.pathsFor(e.dataTransfer.files);
+    const paths = droppedPaths(e);
     if (paths.length) await importPaths(versionId, paths);
   });
   return card;
@@ -352,13 +352,57 @@ function renderLog(p, bind) {
 }
 
 // ---------- actions ----------
-async function newPrint() {
-  const name = prompt('Name of the print');
+/** Absolute paths of the files in a drop event (Electron: resolved through the preload, one File at a time). */
+function droppedPaths(e) {
+  const out = [];
+  for (const f of Array.from(e.dataTransfer?.files || [])) {
+    try {
+      const p = vault.pathFor(f);
+      if (p) out.push(p);
+    } catch (err) {
+      console.error('pathFor', err);
+    }
+  }
+  return out;
+}
+
+const stemOf = (p) => p.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+
+/** Ask for a name in the in-app dialog (window.prompt does not exist in Electron). */
+function askName(suggested = '') {
+  return new Promise((resolve) => {
+    const dlg = $('#new-print');
+    const form = dlg.querySelector('form');
+    const input = $('#new-print-name');
+    input.value = suggested;
+    let answer = '';
+    const onSubmit = () => {
+      answer = input.value.trim();
+    };
+    const onClose = () => {
+      form.removeEventListener('submit', onSubmit);
+      dlg.removeEventListener('close', onClose);
+      resolve(answer);
+    };
+    form.addEventListener('submit', onSubmit);
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+    input.focus();
+    input.select();
+  });
+}
+$('#new-print-cancel').addEventListener('click', () => $('#new-print').close('cancel'));
+
+/** Create a print; with `paths`, the files are saved into its first version. */
+async function newPrint(paths = []) {
+  const name = await askName(paths.length ? stemOf(paths[0]) : '');
   if (!name) return;
   try {
-    const p = await vault.library.create({ name });
+    let p = await vault.library.create({ name });
+    if (paths.length) p = await vault.library.importFiles(p.id, p.versions[0].id, paths, '');
     await refreshList();
     await select(p.id);
+    if (paths.length) toast(`Saved ${paths.length} file(s) into "${name}"`);
   } catch (e) {
     fail(e);
   }
@@ -493,16 +537,24 @@ $('#settings').addEventListener('close', async () => {
 });
 
 // ---------- wiring ----------
-$('#btn-new').addEventListener('click', newPrint);
+$('#btn-new').addEventListener('click', () => newPrint());
 $('#btn-settings').addEventListener('click', openSettings);
 $('#btn-open-lib').addEventListener('click', () => vault.library.openFolder(null).catch(fail));
 $('#search').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newPrint(); }
 });
-// Dropping files anywhere else should not navigate the window away.
+// Dropping files anywhere else must not navigate the window away. A drop on the empty
+// state (or anywhere while no print is open) starts a new print from the files.
 window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if (e.target.closest && e.target.closest('.version')) return; // handled by the version card
+  const paths = droppedPaths(e);
+  if (!paths.length) return;
+  if (!state.print) newPrint(paths);
+  else importPaths(state.print.versions.at(-1).id, paths);
+});
 
 (async () => {
   try {

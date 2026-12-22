@@ -118,6 +118,23 @@ test('gcode thumbnail: picks the largest block and strips comment prefixes', () 
   assert.equal(gcodeThumbnail('G28\nG1 X10\n'), null);
 });
 
+test('a folder made by hand in the library becomes a print', async () => {
+  const { root, lib } = await tmpLib();
+  await lib.ensure();
+  await fs.mkdir(path.join(lib.root, 'empty-folder'));
+  await fs.mkdir(path.join(lib.root, 'bed_clip'));
+  await fs.writeFile(path.join(lib.root, 'bed_clip', 'clip.stl'), 'solid');
+  await fs.writeFile(path.join(lib.root, 'bed_clip', 'clip.step'), 'ISO');
+  const list = await lib.list();
+  assert.deepEqual(list.map((r) => r.id), ['bed_clip']);
+  const p = await lib.get('bed_clip');
+  assert.equal(p.name, 'bed clip');
+  assert.deepEqual(p.versions[0].files.map((f) => f.name).sort(), ['clip.step', 'clip.stl']);
+  assert.ok((await fs.stat(lib.filePath('bed_clip', 'clip.stl'))).isFile());
+  await assert.rejects(fs.stat(path.join(lib.root, 'bed_clip', 'clip.stl')));
+  await fs.rm(root, { recursive: true, force: true });
+});
+
 test('normalize tolerates a sparse hand-written print.json', () => {
   const p = normalize({ name: 'x', versions: [{ label: 'a', files: ['one.stl'] }], log: [{ date: '2026-01-01' }] }, 'x');
   assert.equal(p.versions[0].files[0].name, 'one.stl');
