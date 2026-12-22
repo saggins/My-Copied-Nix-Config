@@ -185,13 +185,15 @@ in
           hl.bind("ALT + " .. mainMod .. " + " .. dir, hl.dsp.window.swap({ direction = dir }))
       end
 
-      -- Workspaces: CTRL + ALT + [1-9] to switch, SUPER + ALT + [1-9] to move window
-      for i = 1, 9 do
+      -- Workspaces: CTRL + ALT + [1-8] to switch, SUPER + ALT + [1-8] to move window.
+      -- Each workspace lives on a fixed monitor (see monitors.nix); left/right
+      -- step through the focused monitor's workspaces.
+      for i = 1, 8 do
           hl.bind("CTRL + ALT + " .. i,          hl.dsp.focus({ workspace = i }))
           hl.bind(mainMod .. " + ALT + " .. i,   hl.dsp.window.move({ workspace = i }))
       end
-      hl.bind("CTRL + ALT + left",  hl.dsp.focus({ workspace = "e-1" }))
-      hl.bind("CTRL + ALT + right", hl.dsp.focus({ workspace = "e+1" }))
+      hl.bind("CTRL + ALT + left",  hl.dsp.focus({ workspace = "m-1" }))
+      hl.bind("CTRL + ALT + right", hl.dsp.focus({ workspace = "m+1" }))
 
       -- Move windows with SUPER + LMB, or AltGr + LMB (for lefties)
       hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })

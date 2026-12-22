@@ -393,7 +393,7 @@ in
           };
           "hyprland/workspaces" = {
             active-only = false;
-            all-outputs = true;
+            all-outputs = false; # each bar shows only its own monitor's workspaces
             format = "<big>{icon}</big>";
             format-icons = {
               "1" = "󰖟";
