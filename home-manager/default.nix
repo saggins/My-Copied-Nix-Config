@@ -767,6 +767,11 @@ in
       [group('nix')]
       switch-vps-host:
           @nh-host switch bastion.${tailNet}
+
+      [doc('Build printpi (the printer Pi) here and push it over the LAN')]
+      [group('nix')]
+      switch-printpi:
+          @nh-host switch printpi.local
     ''
     + lib.optionalString isLinux ''
 

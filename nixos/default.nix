@@ -2,6 +2,7 @@
   config,
   hostname,
   isInstall,
+  isLightweight,
   isWorkstation,
   inputs,
   lib,
@@ -33,7 +34,8 @@
     ./_mixins/scripts
     ./_mixins/services
     ./_mixins/users
-  ] ++ lib.optional isWorkstation ./_mixins/desktop;
+  ]
+  ++ lib.optional isWorkstation ./_mixins/desktop;
 
   boot = {
     consoleLogLevel = lib.mkDefault 0;
@@ -101,13 +103,17 @@
         # sops shells out to it to encrypt for the age1yubikey recipient in .sops.yaml
         age-plugin-yubikey
         inputs.determinate.packages.${platform}.default
-        inputs.fh.packages.${platform}.default
         inputs.nixos-needsreboot.packages.${platform}.default
         nvd
         nvme-cli
         rsync
         smartmontools
         sops
+      ]
+      # A large Rust source build; on the Pi it would compile under emulation, and the small
+      # hosts don't need the FlakeHub CLI
+      ++ lib.optionals (isInstall && !isLightweight) [
+        inputs.fh.packages.${platform}.default
       ];
 
     variables = {
@@ -129,7 +135,7 @@
     # Configure your nixpkgs instance
     config = {
       allowUnfree = true;
-      nvidia.acceptLicense = true; 
+      nvidia.acceptLicense = true;
     };
   };
 
@@ -180,7 +186,7 @@
   services = {
     fwupd.enable = isInstall;
     hardware.bolt.enable = true;
-    irqbalance = lib.mkIf (! config.services.qemuGuest.enable) {
+    irqbalance = lib.mkIf (!config.services.qemuGuest.enable) {
       enable = true;
     };
     smartd.enable = isInstall;
@@ -212,7 +218,9 @@
     activationScripts = {
       nixos-needsreboot = lib.mkIf (isInstall) {
         supportsDryActivation = true;
-        text = "${lib.getExe inputs.nixos-needsreboot.packages.${pkgs.system}.default} \"$systemConfig\" || true";
+        text = "${
+          lib.getExe inputs.nixos-needsreboot.packages.${pkgs.system}.default
+        } \"$systemConfig\" || true";
       };
     };
     nixos.label = lib.mkIf isInstall "-";

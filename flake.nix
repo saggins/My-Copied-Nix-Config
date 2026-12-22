@@ -157,6 +157,14 @@
           hostname = "bastion";
           username = "sangmin";
         };
+        # Raspberry Pi 3B running Klipper for the Ender 3 Pro, LAN only. Built on blackchungus
+        # (aarch64 via binfmt) and pushed with `ujust switch-printpi`; first install from
+        # .#nixosConfigurations.printpi.config.system.build.sdImage
+        printpi = helper.mkNixos {
+          hostname = "printpi";
+          username = "sangmin";
+          platform = "aarch64-linux";
+        };
         # VMs
       };
       #nix run nix-darwin -- switch --flake ~/Zero/nix-config

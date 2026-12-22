@@ -1,5 +1,8 @@
-# Klipper + Moonraker + Mainsail for the Ender 3 Pro (BTT SKR Mini E3 V3) on blackchungus.
-# - Web UI: http://10.0.0.123:8088 (Caddy serves Mainsail and proxies Moonraker), LAN only.
+# Klipper + Moonraker + Mainsail for the Ender 3 Pro (BTT SKR Mini E3 V3).
+# - Moving from blackchungus to printpi (Raspberry Pi 3B): both run it until the printer's USB
+#   cable is on the Pi; then drop blackchungus from installOn.
+# - Web UI: http://10.0.0.123:8088 on blackchungus, http://printpi.local:8088 on the Pi
+#   (Caddy serves Mainsail and proxies Moonraker), LAN only.
 # - printer.cfg lives here; Klipper rewrites /var/lib/moonraker/config/printer.cfg from it on
 #   every restart, keeping the SAVE_CONFIG block, but options set in ./printer.cfg win over
 #   it: PID and z_offset results go in ./printer.cfg, only bed meshes rely on SAVE_CONFIG.
@@ -19,8 +22,16 @@
   ...
 }:
 let
-  installOn = [ "blackchungus" ];
-  lanInterface = "enp6s0";
+  installOn = [
+    "blackchungus"
+    "printpi"
+  ];
+  lanInterface =
+    {
+      blackchungus = "enp6s0";
+      printpi = "eth0";
+    }
+    .${hostname};
   port = 8088;
   stateDir = "/var/lib/moonraker";
 in

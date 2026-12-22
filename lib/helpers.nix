@@ -57,8 +57,11 @@
     let
       isISO = builtins.substring 0 4 hostname == "iso-";
       isInstall = !isISO;
-      # Resource constrained hosts (small VPSes); skip heavy and desktop-only features
-      isLightweight = builtins.elem hostname [ "bastion" ];
+      # Resource constrained hosts (small VPSes, the Pi); skip heavy and desktop-only features
+      isLightweight = builtins.elem hostname [
+        "bastion"
+        "printpi"
+      ];
       isLaptop = builtins.elem hostname [ "dorado" ];
       isWorkstation = builtins.isString desktop;
       tailNet = "comet-court.ts.net";

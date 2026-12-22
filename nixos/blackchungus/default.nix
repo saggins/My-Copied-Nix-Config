@@ -34,6 +34,8 @@
     # initrd so stage-1 can open the bcachefs root.
     extraModulePackages = [ config.boot.kernelPackages.bcachefs ];
     initrd.supportedFilesystems = [ "bcachefs" ];
+    # Build printpi (Raspberry Pi 3B, aarch64) here; most of it comes from the binary cache
+    binfmt.emulatedSystems = [ "aarch64-linux" ];
     # GRUB instead of systemd-boot: the hardware boot switch needs GRUB scripting
     loader = {
       systemd-boot.enable = lib.mkForce false;
