@@ -11,6 +11,7 @@ pkgs: inputs: {
   defold-bob = pkgs.callPackage ./defold-bob { };
   defold-gdc = pkgs.callPackage ./defold-gdc { };
   station = pkgs.callPackage ./station { };
+  xilinx = pkgs.callPackage ./xilinx { };
   # wavebox = pkgs.callPackage ./wavebox { };
   nerd-font-patcher = pkgs.callPackage ./nerd-font-patcher { };
 

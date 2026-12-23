@@ -17,6 +17,7 @@
     ./vr.nix
     ./lmstudio.nix
     ./steam-library.nix
+    ./fpga.nix
   ];
 
   boot = {
