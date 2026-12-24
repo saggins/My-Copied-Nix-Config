@@ -12,6 +12,9 @@
   lib,
   buildFHSEnv,
   makeDesktopItem,
+  ncurses,
+  patchelf,
+  runCommand,
   symlinkJoin,
   writeShellScript,
   writeShellScriptBin,
@@ -34,8 +37,14 @@ let
           # shellcheck disable=SC1090
           [ -f "$s" ] && source "$s" >/dev/null
         done
+        # settings64.sh is written late in the install; without it, still find the tools
+        for b in "$root/$ver/$product/bin" "$root/$product/$ver/bin"; do
+          [ -d "$b" ] && PATH="$b:$PATH"
+        done
       done
     fi
+    # Tells the wrappers below they are already inside the FHS env
+    export XILINX_FHS=1
 
     # Java GUIs draw blank windows under non-reparenting WMs (Hyprland/XWayland)
     export _JAVA_AWT_WM_NONREPARENTING=1
@@ -51,6 +60,13 @@ let
       exit 127
     fi
     exec "$tool" "$@"
+  '';
+
+  # ncurses 6 with a split termlib breaks nixpkgs' postFixup, so for libtinfo.so.6 give
+  # a copy of libncursesw (which holds all of tinfo) its own SONAME instead
+  tinfo6 = runCommand "libtinfo6-compat" { nativeBuildInputs = [ patchelf ]; } ''
+    install -Dm755 ${ncurses.out}/lib/libncursesw.so.6 $out/lib/libtinfo.so.6
+    patchelf --set-soname libtinfo.so.6 $out/lib/libtinfo.so.6
   '';
 
   fhs = buildFHSEnv {
@@ -71,6 +87,14 @@ let
         libxcrypt
         libxcrypt-legacy
         lsb-release
+        # Vivado links libncurses.so.5, libtinfo.so.5 and libtinfo.so.6. nixpkgs' ncurses
+        # only symlinks those names to libncursesw, and ld.so.cache is keyed by SONAME,
+        # so the loader never finds them. These must come before ncurses/ncurses5,
+        # since the first package wins a file collision in the FHS rootfs.
+        tinfo6
+        ((ncurses5.override { unicodeSupport = false; }).overrideAttrs (old: {
+          configureFlags = old.configureFlags ++ [ "--with-termlib" ];
+        }))
         ncurses
         ncurses5
         nettools
@@ -86,6 +110,26 @@ let
         libxrandr
         libxrender
         libxtst
+        # Linked by Vivado's own libs (bundled cairo, memjack, dtc, lopper)
+        dtc
+        elfutils
+        gmp
+        libpng
+        libunwind
+        libyaml
+        pixman
+        sqlite
+        # xsct refuses to start without it
+        xlsclients
+        # JavaFX / CEF parts of the GUI
+        cairo
+        gdk-pixbuf
+        krb5
+        libGL
+        libxscrnsaver
+        libxxf86vm
+        nspr
+        pango
         # Vitis: make/gcc for host builds, graphviz, and the Electron-based IDE
         alsa-lib
         at-spi2-atk
@@ -113,7 +157,17 @@ let
     runScript = launcher;
   };
 
-  tool = name: writeShellScriptBin name ''exec ${fhs}/bin/xilinx-fhs ${name} "$@"'';
+  # Inside the FHS env this wrapper is only reached when the real tool is missing;
+  # re-entering would nest bwrap until it fails with ENOSPC.
+  tool =
+    name:
+    writeShellScriptBin name ''
+      if [ -n "''${XILINX_FHS:-}" ]; then
+        echo "${name}: not found in the Xilinx install (only this wrapper is on PATH)." >&2
+        exit 127
+      fi
+      exec ${fhs}/bin/xilinx-fhs ${name} "$@"
+    '';
 
   # Replaces the installer's install_drivers step (52-xilinx-*.rules), with uaccess
   # instead of world-writable devices. The generic FTDI JTAG IDs cover boards whose
