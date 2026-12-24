@@ -273,18 +273,19 @@ index 06f4a3619a48..b256c1f1df6c 100644
  
  static struct drm_display_mode *drm_mode_displayid_detailed(struct drm_device *dev,
 -							    const struct displayid_detailed_timings_1 *timings,
--							    bool type_7)
+-							    bool type_7, int block_rev)
 +							    const struct displayid_block *block,
 +							    const struct displayid_detailed_timings_1 *timings)
  {
  	struct drm_display_mode *mode;
  	unsigned int pixel_clock = (timings->pixel_clock[0] |
-@@ -6933,11 +6933,16 @@ static struct drm_display_mode *drm_mode_displayid_detailed(struct drm_device *d
+@@ -6933,11 +6933,17 @@ static struct drm_display_mode *drm_mode_displayid_detailed(struct drm_device *d
  	unsigned int vsync_width = le16_to_cpu(timings->vsw) + 1;
  	bool hsync_positive = le16_to_cpu(timings->hsync) & (1 << 15);
  	bool vsync_positive = le16_to_cpu(timings->vsync) & (1 << 15);
 +	bool type_7 = block->tag == DATA_BLOCK_2_TYPE_7_DETAILED_TIMING;
- 
++	int block_rev = FIELD_GET(DISPLAYID_BLOCK_REV, block->rev);
+
  	mode = drm_mode_create(dev);
  	if (!mode)
  		return NULL;
@@ -304,11 +305,12 @@ index 06f4a3619a48..b256c1f1df6c 100644
  	/* blocks must be multiple of 20 bytes length */
  	if (block->num_bytes % 20)
  		return 0;
-@@ -6979,7 +6983,7 @@ static int add_displayid_detailed_1_modes(struct drm_connector *connector,
+@@ -6979,8 +6984,7 @@ static int add_displayid_detailed_1_modes(struct drm_connector *connector,
  	for (i = 0; i < num_timings; i++) {
  		struct displayid_detailed_timings_1 *timings = &det->timings[i];
- 
--		newmode = drm_mode_displayid_detailed(connector->dev, timings, type_7);
+
+-		newmode = drm_mode_displayid_detailed(connector->dev, timings, type_7,
+-						      block->rev & 0x7);
 +		newmode = drm_mode_displayid_detailed(connector->dev, block, timings);
  		if (!newmode)
  			continue;
